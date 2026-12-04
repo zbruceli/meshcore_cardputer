@@ -132,8 +132,9 @@ each boot unless you set one in the app). Messages you send from one side don't 
 incoming ones show on both.
 
 Tips: press G0 once after setup so others can add you. A channel message stuck at `[sent]` wasn't heard re-sent
-by any repeater. Indoors, repeaters often can't hear you: try a window or outdoors. Change the time zone in SET
-when daylight saving changes.
+by any repeater. Indoors, repeaters often can't hear you: try a window or outdoors, or a higher-gain antenna
+mounted high (a 5.8 dBi omni on a tripod worked upstairs indoors). Change the time zone in SET when daylight
+saving changes.
 
 ## Build from source
 
