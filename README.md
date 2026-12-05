@@ -132,9 +132,22 @@ each boot unless you set one in the app). Messages you send from one side don't 
 incoming ones show on both.
 
 Tips: press G0 once after setup so others can add you. A channel message stuck at `[sent]` wasn't heard re-sent
-by any repeater. Indoors, repeaters often can't hear you: try a window or outdoors, or a higher-gain antenna
-mounted high (a 5.8 dBi omni on a tripod worked upstairs indoors). Change the time zone in SET when daylight
-saving changes.
+by any repeater. Change the time zone in SET when daylight saving changes.
+
+## Antenna and location matter most
+
+Whether MeshCore works for you depends far more on the antenna and where it is than on the radio or the
+firmware. Repeaters have to hear you, and you have to hear them.
+
+- **Location:** height and a clear view beat everything. Indoors, walls and windows (especially low-E glass)
+  cost many dB: try a window, a balcony or outdoors first. On a hillside the stock whip passed the Bay Area
+  health check at 84–87 %; indoors at home it rarely got through.
+- **Antenna:** a good antenna for your band (902–928 MHz in the US), mounted high and away from your body and
+  furniture. A 5.8 dBi fibreglass omni on a tripod about 1.8 m up made upstairs-indoors work: the main repeater
+  rose about 7 dB and the health check scored 81–88 %. Use the right connector (SMA vs RP-SMA) and short,
+  low-loss cable.
+- **Radio:** matters less, but not nothing. On the same omni, a Meshnology W12 (LR2021) heard 9–13 repeaters
+  where the Cardputer's Cap LoRa-1262 heard 4–5 (about 4–5 dB weaker receive); transmit was as good or better.
 
 ## Build from source
 
