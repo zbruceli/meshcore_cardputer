@@ -317,7 +317,7 @@ void powerOffScreen(bool empty) {
 // ---------------------------------------------------------------- main loop
 
 void uiSplash() {
-  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setRotation(0);   // landscape: M5GFX 0.3.x panel has rotation_offset 1
   M5Cardputer.Display.fillScreen(C_BG);
   M5Cardputer.Display.setFont(&fonts::AsciiFont8x16);
   M5Cardputer.Display.setTextColor(C_FG, C_BG);
@@ -328,7 +328,7 @@ void uiSplash() {
 }
 
 void uiBegin() {
-  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setRotation(0);   // landscape: M5GFX 0.3.x panel has rotation_offset 1
   canvas.setColorDepth(16);
   canvas.createSprite(SCR_W, 135);
   canvas.setFont(&fonts::AsciiFont8x16);
