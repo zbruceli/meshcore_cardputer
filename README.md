@@ -77,7 +77,7 @@ also keeps the phone pairing. After an update with M5Burner or esptool, pair the
 | `Tab`, `1`–`5` | Switch tabs (`6` if the test tab is on; `Fn`+digit while typing) |
 | `;` `.` `,` `/` | Up, down, left, right (`Fn` while typing) |
 | `Enter` / `` ` `` / `Del` | Select or send / back / delete |
-| G0 button | Press: send an advert (announce yourself). Hold 3 s: power off; press again to turn on |
+| G0 button | Press: send a flood advert (announce yourself, relayed by repeaters). Hold 3 s: power off; press again to turn on |
 
 The status bar shows the screen, unread messages (`*3`), a map pin while the GPS is fully on (location mode or
 the wardrive logger; an outline until it has a fix), the signal of the last packet, battery and clock. The

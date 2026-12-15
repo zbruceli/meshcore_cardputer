@@ -25,7 +25,7 @@ priorities.
   exactly `MyMesh` (its code refers to `extern MyMesh the_mesh`), so the UI hooks in through `MeshEventListener`
   (`ChatClient`) and our radio wrapper subclass (`CardputerRadio`: every raw packet in/out, 16-symbol preamble).
 - Phone app over BLE (`SerialBLEInterface` + `MultiSerialInterface`), wired as in companion_radio's `main.cpp`.
-  BLE costs ~100 KB heap (~104 KB free after boot).
+  BLE costs ~100 KB heap (~100 KB free after boot).
 - SPIFFS: engine files `/identity`, `/prefs.json` (NodePrefs: name, radio, auto-add, BLE PIN; shared with the app),
   `/contacts3`, `/channels2`, `/bl/<key>`; UI files `/prefs` (UI settings, onboarded, region label), `/msgs`,
   `/quick` (quick replies).

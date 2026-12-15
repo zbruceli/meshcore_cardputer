@@ -20,11 +20,15 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
   field test is still to do.
 - **v0.4.1 ✅:** the phone app's GPS switch (custom var `gps`) maps to SET > GPS. First build sent for M5Burner
   review (v0.4.0 was never listed there).
-- **v0.5.0 🟡 (bumped, not tagged):** items 6, 8, 12 (logger) and 13 below: power off and battery warnings, test
-  tab Run page, wardrive logger, map, GPS pin in the status bar. Upgrade test and field run before tagging.
+- **v0.5.0 ✅:** items 6, 8, 12 (logger) and 13 below: power off and battery warnings, test tab Run page,
+  wardrive logger, map, GPS pin in the status bar. Released 2026-12-04 without the upgrade test or a field run.
+- **v0.6.0 🟡:** MeshCore 1.19.0 (radio settings and engine files unchanged); the flood advert really floods (it
+  went out zero-hop since v0.3.0); messages sent from the phone app show on the device (half of item 11); a
+  Bluetooth name set from the app is used. Checked on the device indoors (data kept, app channel message and DM
+  shown, DM `[ok]`); upgrade test and a relayed flood advert still to see.
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
-✅ settings and data survive reboots · ✅ ~104 KB heap free with Bluetooth on · ✅ TX power matches a T-Deck
+✅ settings and data survive reboots · ✅ ~100 KB heap free with Bluetooth on · ✅ TX power matches a T-Deck
 (SDR, hillside health check 84–87 %) · ✅ release image after full erase, with and without the Cap ·
 🟡 discovery vs. the phone app's repeater list.
 
@@ -45,7 +49,7 @@ Ranked by importance against effort. Every release must pass the upgrade rules i
 | 8 | ✅ **Test tab, part 2:** 4th page `6 TST RUN`: hear me (discovery x3, 30 s), echo on `#test` (x3, 30 s), trace to a repeater and back (SNR per hop), SDR burst (zero-hop advert x10, 5 s) | Medium-high | 1½ days |
 | 9 | ✅ **Quick replies:** 8 saved messages; `Enter` on an empty compose line lists them, `1`–`8` puts one in the compose line, `Enter` sends; edited in SET > Quick replies; stored in `/quick`. Cheap stand-in for voice input, which doesn't fit on this board | Medium: fast one-handed replies | 1 day |
 | 10 | ✅ **GPS location:** `GPS < off / clock / location >`; short sessions (fix in ~5–35 s, HDOP ≤ 2), every 10 min in location mode; "0 My location" in quick replies sends a `geo:` link; SET My location + Loc in adverts; distance/direction on contacts | Low-medium | 1 day |
-| 11 | **Known limitations:** app-sent messages missing from device history (and back); BLE name updates only after reboot | Low-medium | 1 day, needs engine hooks |
+| 11 | 🟡 **Known limitations:** app-sent messages now show on the device (decrypted as they're transmitted, v0.6.0); device-sent messages can't reach the app's history (no protocol frame for it); BLE name updates only after reboot | Low-medium | done what can be done without engine changes |
 | 12 | 🟡 **Coverage logger (wardrive):** (b) done: 5th test-tab page `6 TST LOG`, SD card (FAT32, mounted only while logging, checked before starting), MeshMapper's rules (flood packets with path > 0 credit the last hop, RSSI > −30 dBm ignored, best SNR per repeater per 30 s / 25 m), optional zero-hop ping (≥ 60 s and 100 m apart), GPS on only while logging, CSV every 30 s (`meshcore/wd-*.csv`), `scripts/wardrive_kml.py` for Google Earth; checked indoors (SD check, header, a real record, KML). To do: a busy outdoor run (several repeaters, pings, batches while moving). The GPS costs ~4 dB of sensitivity while logging (measured); accepted, no duty-cycling; (a) MeshMapper app over BLE untested | High for field use, no or little airtime | (a) ½ day, (b) 2 days |
 | 13 | ✅ **Radar view:** 3 RPT > `M`: contacts with a known location around you, north up (no map tiles); squares = repeaters, rings = others, bright = heard in a day; `;` `.` pick by distance, `,` `/` zoom 500 m–200 km, `Enter` opens one | Medium, makes GPS location useful | 1–1½ days |
 
