@@ -278,7 +278,10 @@ void setup() {
   // as MeshCore does on boards with a screen: a random PIN each boot (shown in settings), unless the app set one
   if (client.node().ble_pin == 0) the_mesh.setBLEPin(fast_rng.nextInt(100000, 999999));
   else the_mesh.setBLEPin(client.node().ble_pin);
-  bluetooth_interface.begin(BLE_NAME_PREFIX, client.node().node_name, the_mesh.getBLEPin());
+  // as companion_radio's main.cpp: a name set with "set ble.name" replaces "MeshCore-<node name>"
+  char* ble_name = client.node().ble_name;
+  if (ble_name[0]) bluetooth_interface.begin("", ble_name, the_mesh.getBLEPin());
+  else bluetooth_interface.begin(BLE_NAME_PREFIX, client.node().node_name, the_mesh.getBLEPin());
   interface_manager.addInterface(InterfaceType::Bluetooth, &bluetooth_interface);
   the_mesh.startInterface(interface_manager);
   bluetoothApply();

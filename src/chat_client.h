@@ -8,6 +8,12 @@
 #include <helpers/MultiSerialInterface.h>
 #include "store.h"
 
+// Repeater discovery control packets (as simple_repeater; MyMesh.h stopped defining them in 1.19)
+#ifndef CTL_TYPE_NODE_DISCOVER_REQ
+#define CTL_TYPE_NODE_DISCOVER_REQ   0x80
+#define CTL_TYPE_NODE_DISCOVER_RESP  0x90
+#endif
+
 #define DM_MAX_ATTEMPTS   3
 #define MAX_HEARD         8    // recent adverts not added to contacts (auto-add off / contacts full)
 #define MAX_DISCOVERED    16
@@ -64,7 +70,7 @@ inline void convOfChannel(uint8_t conv[], const mesh::GroupChannel& ch) {
   memcpy(&conv[1], ch.secret, CONV_ID_LEN - 1);
 }
 
-class ChatClient : public MyMesh::Listener {
+class ChatClient : public MeshEventListener {
   uint8_t clock_src = CLOCK_NONE;
   int32_t clock_offset = 0;   // RTC time - uptime secs, to notice the app setting the clock
   uint32_t disc_tag = 0, disc_until = 0;
@@ -99,9 +105,11 @@ class ChatClient : public MyMesh::Listener {
   void checkDMRetries();
   void testTick();
   void testCollect();
+  void noteAppSend(const mesh::Packet& pkt);   // show what the phone app sends in our history too
+  Msg* findOut(const uint8_t conv[], uint32_t sender_ts);
 
 public:
-  // MyMesh::Listener
+  // MeshEventListener
   void onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8_t txt_type, uint32_t sender_timestamp,
                      const char* text) override;
   void onChannelMessageRecv(mesh::Packet* pkt, ChannelDetails& channel, const char* text) override;

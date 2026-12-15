@@ -160,11 +160,86 @@ void ChatClient::packetOut(const uint8_t* raw, int len) {
   if (pkt.getPayloadType() == PAYLOAD_TYPE_GRP_TXT && echo_wait_tx) {   // ours (the app's go out with it unset)
     pkt.calculatePacketHash(echo_hash);
     echo_wait_tx = false;
+  } else if (pkt.getPayloadType() == PAYLOAD_TYPE_GRP_TXT || pkt.getPayloadType() == PAYLOAD_TYPE_TXT_MSG) {
+    noteAppSend(pkt);
   }
   logPacket(pkt, len, true, 0);
   if (!Serial) return;
   Serial.printf("TX %-8s %s hops %d len %d\n", PKT_TYPES[pkt.getPayloadType() & 0x0F],
                 pkt.isRouteFlood() ? "flood " : "direct", pkt.getPathHashCount(), len);
+}
+
+Msg* ChatClient::findOut(const uint8_t conv[], uint32_t sender_ts) {
+  for (int i = msgCount() - 1; i >= 0; i--) {
+    Msg* m = msgAt(i);
+    if (m->out && m->sender_ts == sender_ts && memcmp(m->conv, conv, CONV_ID_LEN) == 0) return m;
+  }
+  return NULL;
+}
+
+// The engine tells the phone app what arrives, but neither side hears what the other sends. Every text we
+// transmit passes through here, so decrypt the app's (the same way the receiver will) and log it as ours.
+// Our own sends are already in the log with the same timestamp; a DM retry from the app is found the same way.
+void ChatClient::noteAppSend(const mesh::Packet& pkt) {
+  uint8_t data[MAX_PACKET_PAYLOAD + 1];
+  uint8_t conv[CONV_ID_LEN];
+  int len = 0;
+  ContactInfo* to = NULL;
+  if (pkt.getPayloadType() == PAYLOAD_TYPE_GRP_TXT) {   // [channel hash] [MAC + ciphertext]
+    if (pkt.payload_len <= PATH_HASH_SIZE + CIPHER_MAC_SIZE) return;
+    ChannelDetails ch;
+    for (int i = 0; i < MAX_GROUP_CHANNELS && len <= 0; i++) {
+      if (!the_mesh.getChannel(i, ch) || !ch.name[0] || ch.channel.hash[0] != pkt.payload[0]) continue;
+      len = mesh::Utils::MACThenDecrypt(ch.channel.secret, data, &pkt.payload[PATH_HASH_SIZE],
+                                        pkt.payload_len - PATH_HASH_SIZE);
+      if (len > 0) convOfChannel(conv, ch.channel);
+    }
+  } else {   // TXT_MSG: [dest hash] [src hash] [MAC + ciphertext]
+    int ofs = 2 * PATH_HASH_SIZE;
+    if (pkt.payload_len <= ofs + CIPHER_MAC_SIZE) return;
+    ContactInfo c;
+    for (int i = 0; i < the_mesh.getNumContacts() && len <= 0; i++) {
+      if (!the_mesh.getContactByIdx(i, c) || c.id.pub_key[0] != pkt.payload[0]) continue;
+      to = the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE);   // the stored one caches the secret
+      if (!to) continue;
+      len = mesh::Utils::MACThenDecrypt(to->getSharedSecret(the_mesh.self_id), data, &pkt.payload[ofs],
+                                        pkt.payload_len - ofs);
+      if (len > 0) convOfContact(conv, *to);
+    }
+  }
+  if (len <= 5 || (data[4] >> 2) != TXT_TYPE_PLAIN) return;   // [timestamp:4] [flags] [text]; CLI etc.: not chat
+  data[len] = 0;
+  const char* text = (const char*)&data[5];   // a DM retry past attempt 3 adds "\0<attempt>" at the end
+  uint32_t ts;
+  memcpy(&ts, data, 4);
+
+  Msg* m = findOut(conv, ts);
+  if (!m) {
+    m = msgAdd();
+    memcpy(m->conv, conv, CONV_ID_LEN);
+    m->ts = now();
+    m->sender_ts = ts;
+    m->out = 1;
+    m->status = ST_SENT;
+    StrHelper::strncpy(m->text, text, sizeof(m->text));
+    msg_seq++;
+    if (Serial) Serial.printf("app sent %s\n", to ? "DM" : "channel msg");
+  } else if (!to || m->status != ST_SENT) {
+    return;   // ours (or an app DM we already have, being retried: track that attempt's ACK below)
+  }
+  msgsChanged();
+  if (to) {   // the ACK the recipient will send back, as BaseChatMesh::composeMsgPacket computes it
+    uint32_t ack;
+    mesh::Utils::sha256((uint8_t*)&ack, 4, data, 5 + strlen(text), the_mesh.self_id.pub_key, PUB_KEY_SIZE);
+    SentAck& sa = sent_acks[sent_ack_next++ % MAX_SENT_ACKS];
+    sa.ack = ack;
+    sa.sender_ts = ts;
+    memcpy(sa.conv, conv, CONV_ID_LEN);
+  } else {   // count repeaters re-sending it, as for ours
+    pkt.calculatePacketHash(echo_hash);
+    echo_ts = ts;
+    memcpy(echo_conv, conv, CONV_ID_LEN);
+  }
 }
 
 void ChatClient::logStatus() {
@@ -298,13 +373,25 @@ void ChatClient::onACKRecv(uint32_t ack_crc) {
 
 // ---- send ----
 
+// As the app's advert (CMD_SEND_SELF_ADVERT). Not MyMesh::advert(): that one is zero-hop only.
 bool ChatClient::sendAdvert(bool flood) {
-  if (flood) return the_mesh.advert();
-  mesh::Packet* pkt = node().advert_loc_policy == ADVERT_LOC_SHARE   // as the engine's flood advert
-      ? the_mesh.createSelfAdvert(node().node_name, sensors.node_lat, sensors.node_lon)
-      : the_mesh.createSelfAdvert(node().node_name);
+  NodePrefs& p = node();
+  mesh::Packet* pkt = p.advert_loc_policy == ADVERT_LOC_SHARE
+      ? the_mesh.createSelfAdvert(p.node_name, sensors.node_lat, sensors.node_lon)
+      : the_mesh.createSelfAdvert(p.node_name);
   if (!pkt) return false;
-  the_mesh.sendZeroHop(pkt);
+  if (!flood) {
+    the_mesh.sendZeroHop(pkt);
+    return true;
+  }
+  TransportKey scope;   // the default scope set from the app, if any (MyMesh::sendFloodScoped is protected)
+  memcpy(scope.key, p.default_scope_key, sizeof(scope.key));
+  if (scope.isNull()) {
+    the_mesh.sendFlood(pkt, (uint32_t)0, p.path_hash_mode + 1);
+  } else {
+    uint16_t codes[2] = { scope.calcTransportCode(pkt), 0 };
+    the_mesh.sendFlood(pkt, codes, 0, p.path_hash_mode + 1);
+  }
   return true;
 }
 

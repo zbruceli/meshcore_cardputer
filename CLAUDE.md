@@ -22,7 +22,7 @@ priorities.
 - `m5stack/M5Cardputer` (M5GFX + keyboard). Everything is drawn into one full-screen `M5Canvas` sprite.
 - The mesh engine is MeshCore's official companion engine: `examples/companion_radio/MyMesh.cpp` + `DataStore.cpp`,
   compiled unmodified from the pinned library via `build_src_filter` (don't copy or patch them). `the_mesh` must be
-  exactly `MyMesh` (its code refers to `extern MyMesh the_mesh`), so the UI hooks in through `MyMesh::Listener`
+  exactly `MyMesh` (its code refers to `extern MyMesh the_mesh`), so the UI hooks in through `MeshEventListener`
   (`ChatClient`) and our radio wrapper subclass (`CardputerRadio`: every raw packet in/out, 16-symbol preamble).
 - Phone app over BLE (`SerialBLEInterface` + `MultiSerialInterface`), wired as in companion_radio's `main.cpp`.
   BLE costs ~100 KB heap (~104 KB free after boot).
@@ -38,7 +38,7 @@ platformio.ini       build flags carry all pins and radio defaults
 src/main.cpp         setup/loop: board, radio, mesh (only after onboarding), GPS clock, store, UI
 src/target.*         hardware glue (name required by MeshCore): board init, Cap RF switch, radio, battery, GPS time
 src/presets.h        region presets (868–923 MHz only)
-src/chat_client.*    ChatClient : MyMesh::Listener — message log, DM retries, channels, discovery, clock votes
+src/chat_client.*    ChatClient : MeshEventListener — message log, DM retries, channels, discovery, clock votes
 src/store.*          UI prefs, message log + lazy saves; reads pre-v0.3 contact/channel files to migrate
 src/ui.*             primitives (status/hint bars, rows, lists, input, toast), key reading, display power
 src/ui_screens.cpp   per-screen draw()/key() + dispatch
