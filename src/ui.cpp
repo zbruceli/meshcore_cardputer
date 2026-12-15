@@ -321,7 +321,7 @@ void uiSplash() {
   M5Cardputer.Display.fillScreen(C_BG);
   M5Cardputer.Display.setFont(&fonts::AsciiFont8x16);
   M5Cardputer.Display.setTextColor(C_FG, C_BG);
-  M5Cardputer.Display.drawString("MeshCore Cardputer v" FW_VERSION, 8, 48);
+  M5Cardputer.Display.drawString("Bruce's MeshCore v" FW_VERSION, 8, 48);   // short product name (CLAUDE.md)
   M5Cardputer.Display.setTextColor(C_DIM, C_BG);
   M5Cardputer.Display.drawString("Starting... first boot can", 8, 72);
   M5Cardputer.Display.drawString("take up to a minute", 8, 88);

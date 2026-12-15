@@ -1,11 +1,11 @@
-# PRD — MeshCore Cardputer
+# PRD — Bruce's MeshCore for Cardputer ADV
 
 What we build and why. Status lives in `roadmap_plan.md`; code, hardware facts and rules in `CLAUDE.md`; user
 instructions in `README.md`.
 
 ## Summary
 
-MeshCore chat firmware for the **M5Stack Cardputer-Adv + Cap LoRa-1262**. Its 240×135 screen and keyboard work on
+**Bruce's MeshCore for Cardputer ADV**: MeshCore chat firmware for the **M5Stack Cardputer-Adv + Cap LoRa-1262**. Its 240×135 screen and keyboard work on
 their own, like a pocket pager for the mesh; the official MeshCore phone app can pair over Bluetooth at the same time.
 
 ## Goals / non-goals

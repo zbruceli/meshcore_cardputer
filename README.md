@@ -1,4 +1,4 @@
-# MeshCore Cardputer
+# Bruce's MeshCore for Cardputer ADV
 
 A [MeshCore](https://github.com/meshcore-dev/MeshCore) chat client for the **M5Stack Cardputer-Adv** with the
 **Cap LoRa-1262**. Its screen and keyboard work on their own, like a pocket pager for the mesh, and the

@@ -1,8 +1,12 @@
 # CLAUDE.md
 
-MeshCore chat firmware for **M5Stack Cardputer-Adv + Cap LoRa-1262**: screen + keyboard, no phone needed, and the
+**Bruce's MeshCore for Cardputer ADV**: MeshCore chat firmware for **M5Stack Cardputer-Adv + Cap LoRa-1262**: screen + keyboard, no phone needed, and the
 official MeshCore app can pair over BLE. `README.md` = user docs, `PRD.md` = scope, `roadmap_plan.md` = status and
 priorities.
+
+**Name:** the product is **Bruce's MeshCore for Cardputer ADV**: use it in every doc title, release note (first
+line) and the installer page. Short form **Bruce's MeshCore** where space is tight (startup screen, serial). Repo, URLs, file names (`meshcore-cardputer-v*.bin`) and the
+Bluetooth name (`MeshCore-<name>`) stay as they are.
 
 ## Principles
 
