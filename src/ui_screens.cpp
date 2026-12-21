@@ -317,7 +317,7 @@ static void keyConfirm(const Key& k) {
 // ================================================================ inbox
 
 struct ConvItem { uint8_t conv[CONV_ID_LEN]; uint32_t last_ts; uint8_t unread, order; };
-#define MAX_CONVS 32
+#define MAX_CONVS 64   // up to MAX_GROUP_CHANNELS (40) channels plus DM threads
 static ConvItem convs[MAX_CONVS];
 static int nconvs;
 

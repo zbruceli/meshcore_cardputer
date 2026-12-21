@@ -149,9 +149,9 @@ bool contactsLoad(BaseChatMesh& mesh) {
 // ---- channels ----
 
 bool channelsLoad(BaseChatMesh& mesh) {
-  ChannelDetails chs[MAX_GROUP_CHANNELS];
+  ChannelDetails chs[8];   // pre-v0.3 /channels: always 8 records (the limit then), whatever it is now
   if (!readFile("/channels", chs, sizeof(chs))) return false;
-  for (int i = 0; i < MAX_GROUP_CHANNELS; i++) mesh.setChannel(i, chs[i]);
+  for (int i = 0; i < 8; i++) mesh.setChannel(i, chs[i]);
   return true;
 }
 
