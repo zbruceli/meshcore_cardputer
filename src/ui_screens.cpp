@@ -67,7 +67,7 @@ static void openChannel(int idx, Screen back) {
 
 // ================================================================ text editor (name, channel, frequency, clock)
 
-enum { F_NAME, F_CH_NAME, F_CH_KEY, F_FREQ, F_CLOCK, F_QUICK };
+enum { F_NAME, F_CH_NAME, F_CH_KEY, F_FREQ, F_CLOCK, F_QUICK, F_SCOPE };
 struct EditField { const char* title; const char* prompt; const char* help; uint8_t max_len; };
 static const EditField FIELDS[] = {
   { "SET Name",      "Your name on the mesh:",       "Others see this name.",    31 },
@@ -76,6 +76,7 @@ static const EditField FIELDS[] = {
   { "SET Freq",      "Frequency in MHz:",            "868.000 to 923.000",       10 },
   { "SET Clock",     "Local date and time:",         "YYYY-MM-DD HH:MM",         16 },
   { "Quick reply",   "Quick reply text:",            "Empty removes it.",        QUICK_LEN - 1 },
+  { "SET Scope",     "Region scope (as repeaters):", "Empty = no scope",         30 },
 };
 static int edit_field;
 static Screen edit_back;
@@ -163,6 +164,23 @@ static void keyEditEnter() {
       StrHelper::strncpy(quick[quick_edit], input, QUICK_LEN);
       quickSave();
       break;
+
+    case F_SCOPE: {   // MeshCore's default flood scope (shared with the app): key = sha256("#name"), 16 bytes
+      NodePrefs& np = client.node();
+      char* name = input[0] == '#' ? input + 1 : input;
+      for (char* p = name; *p; p++) *p = tolower(*p);
+      memset(np.default_scope_name, 0, sizeof(np.default_scope_name));
+      memset(np.default_scope_key, 0, sizeof(np.default_scope_key));
+      if (name[0]) {
+        char tag[32];
+        snprintf(tag, sizeof(tag), "#%s", name);
+        StrHelper::strncpy(np.default_scope_name, name, sizeof(np.default_scope_name));
+        mesh::Utils::sha256(np.default_scope_key, sizeof(np.default_scope_key), (const uint8_t*)tag, strlen(tag));
+      }
+      client.saveNode();
+      toast(name[0] ? "Sends use this scope" : "Sends are unscoped");
+      break;
+    }
 
     case F_CLOCK: {
       int y, mo, d, h, mi;
@@ -1490,7 +1508,7 @@ bool screenTick() {
 }
 
 // settings rows (the quick-reply list returns to its row)
-enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_AUTOADD, SET_OVERWRITE,
+enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_SCOPE, SET_AUTOADD, SET_OVERWRITE,
        SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
 
 // ================================================================ quick replies (from SET)
@@ -1561,6 +1579,8 @@ static void drawSettings() {
       case SET_CR:      label = "Coding rate"; snprintf(v, sizeof(v), "< 4/%d >", np.cr); break;
       case SET_TX:      label = "TX power"; snprintf(v, sizeof(v), "< %d dBm >", np.tx_power_dbm); break;
       case SET_HASH:    label = "Path hash"; snprintf(v, sizeof(v), "< %d byte >", np.path_hash_mode + 1); break;
+      case SET_SCOPE:   label = "Region scope";
+        snprintf(v, sizeof(v), "%.16s", np.default_scope_name[0] ? np.default_scope_name : "none"); break;
       case SET_AUTOADD: label = "Auto-add"; snprintf(v, sizeof(v), "< %s >", ADD_LABELS[client.addMode()]); break;
       case SET_OVERWRITE: label = "Overwrite old"; strcpy(v, client.overwrite() ? "< on >" : "< off >"); break;
       case SET_BT:      label = "Bluetooth"; strcpy(v, prefs.ble_off ? "< off >" : "< on >"); break;
@@ -1625,6 +1645,7 @@ static void keySettings(const Key& k) {
         snprintf(s, sizeof(s), "%.3f", np.freq);
         startEdit(F_FREQ, s, S_SETTINGS);
         return;
+      case SET_SCOPE: startEdit(F_SCOPE, np.default_scope_name, S_SETTINGS); return;
       case SET_CLOCK:
         if (client.clockSynced()) fmtClock(s, sizeof(s)); else strcpy(s, "2026-");
         startEdit(F_CLOCK, s, S_SETTINGS);
