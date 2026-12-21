@@ -886,6 +886,7 @@ static void keyContact(const Key& k) {
     openChat(cur_conv, S_CONTACT);
   } else if (ch == 'F') {
     c->flags ^= 1;
+    if (client.node().telemetry_mode_base == TELEM_MODE_ALLOW_FLAGS) client.telemetryFavsSync();
     client.saveContacts();
     toast(c->isFav() ? "Favourite" : "Not a favourite");
   } else if (ch == 'R') {
@@ -1509,7 +1510,7 @@ bool screenTick() {
 
 // settings rows (the quick-reply list returns to its row)
 enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_SCOPE, SET_AUTOADD, SET_OVERWRITE,
-       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
+       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_TELEM, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
 
 // ================================================================ quick replies (from SET)
 
@@ -1622,6 +1623,12 @@ static void drawSettings() {
       case SET_ADVLOC:  label = "Loc in adverts";
         strcpy(v, np.advert_loc_policy == ADVERT_LOC_SHARE ? "< on >" : "< off >");
         break;
+      case SET_TELEM: {   // battery (and MCU temperature) to whoever requests it; no location sensor reports here
+        static const char* MODES[] = { "< off >", "< favourites >", "< everyone >" };
+        label = "Telemetry";
+        strcpy(v, MODES[np.telemetry_mode_base % 3]);
+        break;
+      }
       case SET_ID:      label = "My ID"; mesh::Utils::toHex(v, client.selfPubKey(), 4); break;
       case SET_VERSION: label = "Firmware"; snprintf(v, sizeof(v), "v%s", FW_VERSION); break;
       case SET_RESET:   label = armed ? "ENT again to WIPE ALL" : "Factory reset"; break;
@@ -1684,6 +1691,10 @@ static void keySettings(const Key& k) {
     case SET_AUTOADD: client.setAddMode((client.addMode() + NUM_ADD_MODES + d) % NUM_ADD_MODES, client.overwrite()); return;
     case SET_OVERWRITE: client.setAddMode(client.addMode(), !client.overwrite()); return;
     case SET_ADVLOC: np.advert_loc_policy = np.advert_loc_policy == ADVERT_LOC_SHARE ? ADVERT_LOC_NONE : ADVERT_LOC_SHARE; break;
+    case SET_TELEM:   // off / favourites (per-contact permission, kept equal to the favourite mark) / everyone
+      np.telemetry_mode_base = (np.telemetry_mode_base % 3 + 3 + d) % 3;
+      if (np.telemetry_mode_base == TELEM_MODE_ALLOW_FLAGS) client.telemetryFavsSync();
+      break;
     default: goto ui_prefs;
   }
   if (sel == SET_BW || sel == SET_SF || sel == SET_CR) { prefs.region = REGION_CUSTOM; prefsSave(); }

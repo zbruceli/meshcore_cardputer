@@ -159,6 +159,7 @@ public:
   void leaveChannel(int idx);
 
   void saveContacts();   // after changing a contact from the UI
+  void telemetryFavsSync();   // telemetry "favourites": each contact's base permission = its favourite mark
   void deleteContact(ContactInfo& c);
   ContactInfo heard[MAX_HEARD];   // newest last
   int num_heard = 0;

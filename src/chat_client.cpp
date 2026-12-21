@@ -505,6 +505,21 @@ int ChatClient::channelByConv(const uint8_t conv[]) {
 
 void ChatClient::saveContacts() { store.saveContacts(&the_mesh); }
 
+// Telemetry mode "favourites" is MeshCore's per-contact permission (TELEM_MODE_ALLOW_FLAGS, flags bit 1 = base):
+// the device has no per-contact switch, so that bit follows the favourite mark (bit 0).
+void ChatClient::telemetryFavsSync() {
+  ContactInfo c;
+  bool changed = false;
+  for (int i = 0; i < the_mesh.getNumContacts(); i++) {
+    if (!the_mesh.getContactByIdx(i, c)) continue;
+    ContactInfo* p = the_mesh.lookupContactByPubKey(c.id.pub_key, PUB_KEY_SIZE);
+    if (!p) continue;
+    uint8_t f = p->isFav() ? (p->flags | 0x02) : (p->flags & ~0x02);
+    if (f != p->flags) { p->flags = f; changed = true; }
+  }
+  if (changed) saveContacts();
+}
+
 void ChatClient::deleteContact(ContactInfo& c) {
   uint8_t conv[CONV_ID_LEN];
   convOfContact(conv, c);
