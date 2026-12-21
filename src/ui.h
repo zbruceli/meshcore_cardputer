@@ -60,4 +60,5 @@ void powerOffScreen(bool empty);   // message, then power off (main.cpp powerOff
 void powerOff();                   // main.cpp: deep sleep until G0
 void uiBegin();
 void applyBrightness();
+void beepPlay(int kind);   // SET Beep sound 1-3, 0 = silent
 bool uiLoop();      // true while the display is off

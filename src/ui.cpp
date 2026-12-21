@@ -260,6 +260,16 @@ static void wake() {
   setDisplay(DISP_ON);
 }
 
+// new-message sounds (SET Beep): 1 = short high (the original), 2 = rising chirp, 3 = falling ding. A second
+// tone queues behind the first on the same channel, so nothing waits here.
+void beepPlay(int kind) {
+  switch (kind % 4) {
+    case 1: M5Cardputer.Speaker.tone(2800, 60); break;
+    case 2: M5Cardputer.Speaker.tone(2000, 50, 0); M5Cardputer.Speaker.tone(3000, 70, 0, false); break;
+    case 3: M5Cardputer.Speaker.tone(3500, 40, 0); M5Cardputer.Speaker.tone(2300, 140, 0, false); break;
+  }
+}
+
 void applyBrightness() {
   disp = DISP_DIM;   // force a re-apply
   setDisplay(DISP_ON);
@@ -295,7 +305,7 @@ static void batteryCheck() {
     char s[COLS + 1];
     snprintf(s, sizeof(s), level == 2 ? "Battery %d%%: charge now" : "Battery low: %d%%", batt_pct);
     toast(s);
-    if (prefs.beep) M5Cardputer.Speaker.tone(1400, 150);
+    if (prefs.beep % 4) M5Cardputer.Speaker.tone(1400, 150);
     wake();
   }
 }
@@ -371,7 +381,7 @@ bool uiLoop() {
     seen_added = msg_added;
     Msg* m = msgAt(msgCount() - 1);
     if (!m->out) {
-      if (prefs.beep) M5Cardputer.Speaker.tone(2800, 60);
+      beepPlay(prefs.beep);
       if (!screenShowsConv(m->conv)) {
         char name[32];
         ContactInfo* c = m->conv[0] == CONV_DM ? client.contactByConv(m->conv) : NULL;

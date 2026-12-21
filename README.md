@@ -107,6 +107,7 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
   - **GPS** `off` / `clock` (sets the clock every 6 h) / `location` (also a fresh position every 10 min, used as
     your node's location). **My location**: `Enter` gets a fresh fix in any mode. **Loc in adverts** shares your
     position with the mesh (off by default; same setting as the phone app).
+  - **Beep** `off` / `beep 1` / `beep 2` / `beep 3`: the new-message sound; each plays as you pick it.
   - **Telemetry** `off` / `favourites` / `everyone`: who may request your battery level (as in the phone app).
     `favourites` gives that permission to the contacts you mark with `F`.
   - **Region scope:** if your repeaters only pass on messages for a region, enter its name (as the repeaters

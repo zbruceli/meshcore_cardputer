@@ -1595,7 +1595,9 @@ static void drawSettings() {
         if (SCREEN_OFF_SECS[prefs.screen_off] == 0) strcpy(v, "< never >");
         else snprintf(v, sizeof(v), "< %ds >", SCREEN_OFF_SECS[prefs.screen_off]);
         break;
-      case SET_BEEP:    label = "Beep"; strcpy(v, prefs.beep ? "< on >" : "< off >"); break;
+      case SET_BEEP:    label = "Beep";
+        if (prefs.beep % 4) snprintf(v, sizeof(v), "< beep %d >", prefs.beep % 4); else strcpy(v, "< off >");
+        break;
       case SET_QUICK:   label = "Quick replies"; snprintf(v, sizeof(v), "%d", quickCount()); break;
       case SET_TEST:    label = "Test tab"; strcpy(v, prefs.test_tab ? "< on >" : "< off >"); break;
       case SET_TZ:      label = "Time zone"; snprintf(v, sizeof(v), "< UTC%+d >", prefs.tz_hours); break;
@@ -1708,7 +1710,7 @@ ui_prefs:   // the device's own settings
     case SET_BRIGHT: prefs.brightness = (prefs.brightness + 4 + d) % 4; applyBrightness(); break;
     case SET_THEME:  prefs.theme = (prefs.theme + NUM_THEMES + d) % NUM_THEMES; themeApply(); break;
     case SET_SCREEN: prefs.screen_off = (prefs.screen_off + 6 + d) % 6; break;
-    case SET_BEEP:   prefs.beep = !prefs.beep; break;
+    case SET_BEEP:   prefs.beep = (prefs.beep % 4 + 4 + d) % 4; beepPlay(prefs.beep); break;
     case SET_TEST:   prefs.test_tab = !prefs.test_tab; break;
     case SET_GPS:    prefs.gps = (prefs.gps + 3 + d) % 3; gpsApply(); break;
     case SET_TZ:     prefs.tz_hours = constrain(prefs.tz_hours + d, -12, 14); break;
