@@ -401,25 +401,27 @@ static void keyInbox(const Key& k) {
 // ================================================================ chat
 
 #define MAX_LINES 48
-struct Line { char text[COLS + 1]; uint16_t color; };
+struct Line { char text[COLS * 3 + 1]; uint16_t color; };   // UTF-8, COLS characters
 static Line lines[MAX_LINES];   // newest first
 
-// Word-wraps src into lines of COLS chars. Returns the number of lines.
+// Word-wraps src into lines of COLS characters. Returns the number of lines.
 static int wrap(const char* src, Line out[], int max, uint16_t color) {
   char s[MAX_TEXT_LEN + 1];
-  toAscii(s, src, MAX_TEXT_LEN);
-  int n = 0, len = strlen(s), pos = 0;
-  while (pos < len && n < max) {
-    int take = len - pos;
+  fitText(s, sizeof(s), src, MAX_TEXT_LEN);
+  const char* p = s;
+  int n = 0;
+  while (*p && n < max) {
+    int take = utf8Len(p);
     if (take > COLS) {
       take = COLS;
-      for (int i = COLS; i > COLS / 2; i--) if (s[pos + i] == ' ') { take = i; break; }
+      for (int i = COLS; i > COLS / 2; i--) if (*utf8Skip(p, i) == ' ') { take = i; break; }
     }
-    memcpy(out[n].text, &s[pos], take);
-    out[n].text[take] = 0;
+    const char* end = utf8Skip(p, take);
+    memcpy(out[n].text, p, end - p);
+    out[n].text[end - p] = 0;
     out[n++].color = color;
-    pos += take;
-    while (s[pos] == ' ') pos++;
+    p = end;
+    while (*p == ' ') p++;
   }
   return n;
 }
@@ -1053,7 +1055,7 @@ static void drawRadio() {
   canvas.setTextColor(C_FG);
   int fx = max(0, SCR_W - 26 - (int)canvas.textWidth(s, &fonts::Font7));   // leave room for "MHz"
   canvas.drawString(s, fx, BODY_Y, &fonts::Font7);
-  canvas.setFont(&fonts::AsciiFont8x16);
+  canvas.setFont(&FontLatin8x16);
   canvas.setTextColor(C_DIM);
   canvas.drawString("MHz", SCR_W - 24, BODY_Y + 32);
 

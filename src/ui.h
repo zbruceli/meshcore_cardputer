@@ -46,7 +46,10 @@ void drawInput(int row, const char* buf, int rows = 1);
 void toast(const char* text);
 void fmtTime(char* dest, uint32_t ts);
 void fmtAge(char* dest, uint32_t ts);
-void toAscii(char* dest, const char* src, int max_len);
+extern const lgfx::BDFfont FontLatin8x16;   // the UI font (font_latin.h, scripts/make_font.py)
+int  fitText(char* dest, size_t size, const char* src, int max_cols);   // UTF-8 the font shows, one column each
+int  utf8Len(const char* s);                       // characters
+const char* utf8Skip(const char* s, int chars);
 
 // ui_screens.cpp
 void go(Screen s);

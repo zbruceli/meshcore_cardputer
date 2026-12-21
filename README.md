@@ -33,6 +33,7 @@ and repeaters.
 - **Setup without a phone:** region → name → time zone → on air. Nothing is sent before a region is chosen.
 - **Messages:** Public, `#hashtag` and private channels, direct messages with delivery marks and retries,
   `@[name]` replies, quick replies, your location as a `geo:` link, unread counts, beep.
+  Accented Latin letters (é, ã, ç, ł, ř, ő…) show as they are; other scripts and emoji show as `?`.
 - **Contacts and repeaters:** auto-added from adverts, favourites, share, filter by typing, repeater discovery
   with SNR both ways, a map of everyone with a known location. Lists sort by latest activity.
 - **Phone app over Bluetooth:** same contacts, channels and radio settings as the keyboard; both work at once.

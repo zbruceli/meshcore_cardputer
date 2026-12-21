@@ -2,6 +2,7 @@
 #include "target.h"
 #include "chat_client.h"
 #include "wardrive.h"
+#include "font_latin.h"
 
 const uint8_t BRIGHTNESS_LEVELS[4] = { 32, 80, 160, 255 };
 const uint16_t SCREEN_OFF_SECS[6] = { 15, 30, 60, 120, 300, 0 };
@@ -26,7 +27,7 @@ static enum { DISP_ON, DISP_DIM, DISP_OFF } disp = DISP_ON;
 static uint32_t last_activity = 0, last_tick = 0, last_batt_read = 0;
 static uint32_t seen_added = 0, seen_seq = 0;
 static bool dirty = true;
-static char toast_text[COLS + 1];
+static char toast_text[COLS * 3 + 1];
 static uint32_t toast_until = 0;
 static uint8_t batt_pct = 0;
 
@@ -38,8 +39,8 @@ static uint8_t batt_pct = 0;
 void drawStatus(const char* title) {
   canvas.fillRect(0, 0, SCR_W, ROW_H, C_FG);
   canvas.setTextColor(C_BG);
-  char t[12];
-  toAscii(t, title, 11);
+  char t[11 * 3 + 1];
+  fitText(t, sizeof(t), title, 11);
   canvas.drawString(t, 2, 0);
 
   int unread = 0;
@@ -104,11 +105,11 @@ void drawRow(int row, bool sel, const char* left, const char* right, uint16_t co
   int y = BODY_Y + row * ROW_H;
   if (sel) canvas.fillRect(0, y, SCR_W, ROW_H, color);
   canvas.setTextColor(sel ? C_BG : color);
-  int right_len = right ? strlen(right) : 0;
-  char l[COLS + 1];
-  toAscii(l, left, COLS - (right_len ? right_len + 1 : 0));
+  char l[COLS * 3 + 1], r[COLS * 3 + 1];
+  int right_len = right ? fitText(r, sizeof(r), right, COLS) : 0;
+  fitText(l, sizeof(l), left, COLS - (right_len ? right_len + 1 : 0));
   canvas.drawString(l, 0, y);
-  if (right_len) canvas.drawString(right, SCR_W - right_len * 8, y);
+  if (right_len) canvas.drawString(r, SCR_W - right_len * 8, y);
 }
 
 void listMove(int& sel, int& top, int count, const Key& k) {
@@ -122,7 +123,8 @@ void listMove(int& sel, int& top, int count, const Key& k) {
 
 bool editText(char* buf, int max_len, const Key& k) {
   int len = strlen(buf);
-  if (k.code == K_DEL && len > 0) {
+  if (k.code == K_DEL && len > 0) {   // a whole character (a name set in the app may have accents)
+    while (len > 1 && (buf[len - 1] & 0xC0) == 0x80) len--;
     buf[len - 1] = 0;
     return true;
   }
@@ -136,18 +138,18 @@ bool editText(char* buf, int max_len, const Key& k) {
 
 // Compose text, hard-wrapped at COLS-1 chars after a ">" marker ("<" when earlier lines are scrolled off).
 int inputRows(const char* buf, int max_rows) {
-  return min((int)strlen(buf) / (COLS - 1) + 1, max_rows);   // +1: the cursor needs a cell
+  return min(utf8Len(buf) / (COLS - 1) + 1, max_rows);   // +1: the cursor needs a cell
 }
 
 void drawInput(int row, const char* buf, int rows) {
   const int per = COLS - 1;
-  int len = strlen(buf);
+  int len = utf8Len(buf);
   int first = max(0, len / per + 1 - rows);   // first wrapped line shown, keeps the cursor in view
   canvas.setTextColor(C_FG);
   canvas.drawString(first ? "<" : ">", 0, BODY_Y + row * ROW_H);
   for (int r = 0; r < rows && (first + r) * per <= len; r++) {
-    char line[COLS];
-    StrHelper::strncpy(line, buf + (first + r) * per, per + 1);
+    char line[COLS * 3];
+    fitText(line, sizeof(line), utf8Skip(buf, (first + r) * per), per);
     canvas.drawString(line, 8, BODY_Y + (row + r) * ROW_H);
   }
   int cx = 8 + (len % per) * 8, cy = BODY_Y + (row + len / per - first) * ROW_H;
@@ -155,7 +157,7 @@ void drawInput(int row, const char* buf, int rows) {
 }
 
 void toast(const char* text) {
-  toAscii(toast_text, text, COLS);
+  fitText(toast_text, sizeof(toast_text), text, COLS);
   toast_until = millis() + 3000;
   dirty = true;
 }
@@ -176,14 +178,56 @@ void fmtAge(char* dest, uint32_t ts) {
   else sprintf(dest, "%ud", (unsigned)(secs / 86400));
 }
 
-// The 8x16 font is ASCII only: show each UTF-8 sequence (emoji etc.) as a single '?'.
-void toAscii(char* dest, const char* src, int max_len) {
+// ---------------------------------------------------------------- UTF-8 text (FontLatin8x16: one 8 px column each)
+
+static bool fontHas(uint32_t c) {
+  return c <= 0xFFFF &&
+         std::binary_search(FONT_LATIN_INDEX, FONT_LATIN_INDEX + FontLatin8x16.indexsize, (uint16_t)c);
+}
+
+// Decodes one character at p (advanced past it); malformed or cut-off sequences give 0xFFFD.
+static uint32_t utf8Next(const char*& p) {
+  uint8_t b = *p++;
+  if (b < 0x80) return b;
+  int more = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : b >= 0xC0 ? 1 : 0;
+  if (more == 0) return 0xFFFD;   // stray continuation byte
+  uint32_t c = b & (0x3F >> more);
+  for (; more; more--) {
+    if ((*p & 0xC0) != 0x80) return 0xFFFD;
+    c = (c << 6) | (*p++ & 0x3F);
+  }
+  return c;
+}
+
+int utf8Len(const char* s) {
   int n = 0;
-  for (const uint8_t* p = (const uint8_t*)src; *p && n < max_len; p++) {
-    if (*p < 0x80) dest[n++] = (*p < ' ') ? ' ' : *p;
-    else if ((*p & 0xC0) == 0xC0) dest[n++] = '?';   // lead byte; continuation bytes are skipped
+  while (*s) { utf8Next(s); n++; }
+  return n;
+}
+
+const char* utf8Skip(const char* s, int chars) {
+  while (*s && chars-- > 0) utf8Next(s);
+  return s;
+}
+
+// Copies at most max_cols characters the font can show: control characters become spaces, characters it lacks
+// (emoji, CJK...) '?'. Returns the columns used.
+int fitText(char* dest, size_t size, const char* src, int max_cols) {
+  size_t n = 0;
+  int cols = 0;
+  while (*src && cols < max_cols) {
+    const char* start = src;
+    uint32_t c = utf8Next(src);
+    size_t len = src - start;
+    if (c < ' ') { c = ' '; len = 1; start = " "; }
+    else if (!fontHas(c)) { len = 1; start = "?"; }
+    if (n + len >= size) break;
+    memcpy(dest + n, start, len);
+    n += len;
+    cols++;
   }
   dest[n] = 0;
+  return cols;
 }
 
 // ---------------------------------------------------------------- input
@@ -314,7 +358,7 @@ void powerOffScreen(bool empty) {
   M5Cardputer.Display.wakeup();
   M5Cardputer.Display.setBrightness(BRIGHTNESS_LEVELS[prefs.brightness]);
   M5Cardputer.Display.fillScreen(C_BG);
-  M5Cardputer.Display.setFont(&fonts::AsciiFont8x16);
+  M5Cardputer.Display.setFont(&FontLatin8x16);
   M5Cardputer.Display.setTextColor(empty ? C_ALERT : C_FG, C_BG);
   M5Cardputer.Display.drawString(empty ? "Battery empty" : "Powering off", 8, 40);
   M5Cardputer.Display.setTextColor(C_DIM, C_BG);
@@ -329,7 +373,7 @@ void powerOffScreen(bool empty) {
 void uiSplash() {
   M5Cardputer.Display.setRotation(1);
   M5Cardputer.Display.fillScreen(C_BG);
-  M5Cardputer.Display.setFont(&fonts::AsciiFont8x16);
+  M5Cardputer.Display.setFont(&FontLatin8x16);
   M5Cardputer.Display.setTextColor(C_FG, C_BG);
   M5Cardputer.Display.drawString("Bruce's MeshCore v" FW_VERSION, 8, 48);   // short product name (CLAUDE.md)
   M5Cardputer.Display.setTextColor(C_DIM, C_BG);
@@ -341,7 +385,7 @@ void uiBegin() {
   M5Cardputer.Display.setRotation(1);
   canvas.setColorDepth(16);
   canvas.createSprite(SCR_W, 135);
-  canvas.setFont(&fonts::AsciiFont8x16);
+  canvas.setFont(&FontLatin8x16);
   batt_pct = board.battPercent();
   seen_added = msg_added;
   go(prefs.onboarded ? S_INBOX : S_REGION);

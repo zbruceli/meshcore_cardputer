@@ -2,15 +2,15 @@
 """Renders README screenshots of the Cardputer UI with demo data (no device needed).
 
 Mirrors the drawing rules in src/ui.cpp (240x135, 16 px status bar, six 16 px rows, hint bar) and uses the
-device's own 8x16 font from M5GFX. The big frequency digits are drawn as seven-segment glyphs, like Font7.
+device's own 8x16 font (src/font_latin.h, from M5GFX's VGA font). The big frequency digits are drawn as seven-segment glyphs, like Font7.
 Colours come from the THEMES table in src/ui.cpp; screens use the default (amber), themes.png shows every scheme.
-Usage: python3 scripts/render_screens.py   (after `pio run`, which downloads M5GFX)  ->  docs/screens/*.png
+Usage: python3 scripts/render_screens.py   ->  docs/screens/*.png
 """
 import os, re
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT_H = os.path.join(ROOT, ".pio/libdeps/cardputer_adv_lora1262/M5GFX/src/lgfx/Fonts/Ascii8x16.h")
+FONT_H = os.path.join(ROOT, "src/font_latin.h")
 OUT = os.path.join(ROOT, "docs/screens")
 SCALE = 2
 
@@ -35,8 +35,10 @@ def set_theme(i):   # C_BG, C_FG, C_DIM, C_ALERT
 
 set_theme(0)
 
-src = open(FONT_H).read()
-FONT = [int(x, 16) for x in re.findall(r"0x[0-9A-Fa-f]{2}", src[src.index("{"):src.index("};")])]
+src = open(FONT_H, encoding="utf-8").read().split("FONT_LATIN_GLYPHS")
+INDEX = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{4})", src[0][src[0].index("{"):])]
+BITS = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{2}),", src[1][:src[1].index("};")])]
+FONT = {c: BITS[i * 16:i * 16 + 16] for i, c in enumerate(INDEX)}   # code point -> 16 rows
 
 
 class Screen:
@@ -46,7 +48,7 @@ class Screen:
 
     def text(self, s, x, y, color):
         for ch in s:
-            glyph = FONT[ord(ch) * 16: ord(ch) * 16 + 16]
+            glyph = FONT.get(ord(ch), FONT[ord("?")])
             for r, bits in enumerate(glyph):
                 for c in range(8):
                     if bits & (0x80 >> c):
