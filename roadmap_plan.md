@@ -22,13 +22,16 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
   review (v0.4.0 was never listed there).
 - **v0.5.0 ✅:** items 6, 8, 12 (logger) and 13 below: power off and battery warnings, test tab Run page,
   wardrive logger, map, GPS pin in the status bar. Released 2026-12-04 without the upgrade test or a field run.
-- **v0.6.0 🟡:** MeshCore 1.19.0 (radio settings and engine files unchanged); the flood advert really floods (it
+- **v0.6.0 ✅:** MeshCore 1.19.0 (radio settings and engine files unchanged); the flood advert really floods (it
   went out zero-hop since v0.3.0); messages sent from the phone app show on the device (half of item 11); a
   Bluetooth name set from the app is used. Checked on the device indoors (data kept, app channel message and DM
   shown, DM `[ok]`); upgrade test and a relayed flood advert still to see.
+- **v0.6.1 🟡:** GitHub issues: SX1262 AGC fix from MeshCore #3824 (#9), SET Region scope (#6), Telemetry (#4),
+  Beep sounds (#8), accented Latin letters (#7), 200 contacts / 40 channels (#5). Checked on the device indoors
+  (register set, beeps, accents from an app message, 73 KB heap); scope and telemetry not yet tried on air.
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
-✅ settings and data survive reboots · ✅ ~100 KB heap free with Bluetooth on · ✅ TX power matches a T-Deck
+✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck
 (SDR, hillside health check 84–87 %) · ✅ release image after full erase, with and without the Cap ·
 🟡 discovery vs. the phone app's repeater list.
 
