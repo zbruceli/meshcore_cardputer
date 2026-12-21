@@ -33,7 +33,6 @@ and repeaters.
 - **Setup without a phone:** region → name → time zone → on air. Nothing is sent before a region is chosen.
 - **Messages:** Public, `#hashtag` and private channels, direct messages with delivery marks and retries,
   `@[name]` replies, quick replies, your location as a `geo:` link, unread counts, beep.
-  Accented Latin letters (é, ã, ç, ł, ř, ő…) show as they are; other scripts and emoji show as `?`.
 - **Contacts and repeaters:** auto-added from adverts, favourites, share, filter by typing, repeater discovery
   with SNR both ways, a map of everyone with a known location. Lists sort by latest activity.
 - **Phone app over Bluetooth:** same contacts, channels and radio settings as the keyboard; both work at once.
@@ -102,18 +101,12 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
   `Enter` opens the contact.
 - **4 RAD:** `Enter` flood advert, `Z` zero-hop advert (only direct neighbours hear it).
 - **5 SET:** `;` `.` move, `,` `/` change, `Enter` edit. Radio (region, or frequency, bandwidth, SF, coding rate,
-  TX power, path hash), region scope, auto-add and overwrite-oldest, Bluetooth and **App PIN**, brightness, **Colours**, screen
-  off, beep, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, telemetry, my ID, firmware
+  TX power, path hash), auto-add and overwrite-oldest, Bluetooth and **App PIN**, brightness, **Colours**, screen
+  off, beep, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, my ID, firmware
   version, factory reset (`Enter` twice).
   - **GPS** `off` / `clock` (sets the clock every 6 h) / `location` (also a fresh position every 10 min, used as
     your node's location). **My location**: `Enter` gets a fresh fix in any mode. **Loc in adverts** shares your
     position with the mesh (off by default; same setting as the phone app).
-  - **Beep** `off` / `beep 1` / `beep 2` / `beep 3`: the new-message sound; each plays as you pick it.
-  - **Telemetry** `off` / `favourites` / `everyone`: who may request your battery level (as in the phone app).
-    `favourites` gives that permission to the contacts you mark with `F`.
-  - **Region scope:** if your repeaters only pass on messages for a region, enter its name (as the repeaters
-    use it, e.g. `north`; empty = none). Your channel messages, flooded DMs and adverts then carry that scope. It's
-    the same setting as the phone app's default scope.
 - **6 TST** (turn on with **Test tab** in SET): `,` `/` switch pages.
   - **Packets:** the last 32 in and out; `Enter` shows path, sender and the repeater you heard.
   - **Stats:** counters, CRC errors, airtime, noise floor, free memory; `R` resets.
