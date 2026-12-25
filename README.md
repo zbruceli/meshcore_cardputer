@@ -33,6 +33,7 @@ and repeaters.
 - **Setup without a phone:** region → name → time zone → on air. Nothing is sent before a region is chosen.
 - **Messages:** Public, `#hashtag` and private channels, direct messages with delivery marks and retries,
   `@[name]` replies, quick replies, your location as a `geo:` link, unread counts, beep.
+- **Room servers:** log in, read and post, like any other chat. The password is remembered.
 - **Contacts and repeaters:** auto-added from adverts, favourites, share, filter by typing, repeater discovery
   with SNR both ways, a map of everyone with a known location. Lists sort by latest activity.
 - **Phone app over Bluetooth:** same contacts, channels and radio settings as the keyboard; both work at once.
@@ -94,6 +95,8 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
 - **1 MSG:** `Enter` opens. `A` adds a channel (`#name`, or a name then its key), `X` twice leaves or deletes.
 - **2 CON:** type to filter, `` ` `` clears. In a contact: `Enter` message, `F` favourite, `R` reset path, `S`
   share (zero-hop advert), `X` twice delete. Contacts with a location show distance and direction.
+  - **Room servers** are marked `[R]`: `Enter` asks for the password the first time, then opens the room; `P`
+    changes the password. Add the people in it as contacts to see their names instead of key digits.
 - **3 RPT:** `D` asks nearby repeaters to reply (60 s; SNR shown as how you hear them / how they hear you).
   `+` = heard, not yet a contact (`Enter` adds it). `M` opens the map: contacts with a location around you,
   north up; squares are repeaters, rings are others, bright = heard in the last day, off-scale ones sit on the

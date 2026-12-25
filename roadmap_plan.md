@@ -29,8 +29,9 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
 - **v0.6.1 ✅:** GitHub issues: SX1262 AGC fix from MeshCore #3824 (#9), SET Region scope (#6), Telemetry (#4),
   Beep sounds (#8), accented Latin letters (#7), 200 contacts / 40 channels (#5). Checked on the device indoors
   (register set, beeps, accents from an app message, 73 KB heap); scope and telemetry not yet tried on air.
-- **v0.6.2 🟡:** room servers (#11: login, posts, `[ok]` and login after a restart checked against a W12 room server
-  in direct range), private key import/export from the app (#10, same key exported and imported back).
+- **v0.6.2 ✅:** room servers (#11: login, posts, `[ok]`, login after a restart and other authors' names checked with a
+  W12 room server and a T-Beam 1W in direct range; rooms behind repeaters still to see), private key
+  import/export from the app (#10, same key exported and imported back).
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
 ✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck
