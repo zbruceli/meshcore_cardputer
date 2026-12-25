@@ -26,9 +26,11 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
   went out zero-hop since v0.3.0); messages sent from the phone app show on the device (half of item 11); a
   Bluetooth name set from the app is used. Checked on the device indoors (data kept, app channel message and DM
   shown, DM `[ok]`); upgrade test and a relayed flood advert still to see.
-- **v0.6.1 🟡:** GitHub issues: SX1262 AGC fix from MeshCore #3824 (#9), SET Region scope (#6), Telemetry (#4),
+- **v0.6.1 ✅:** GitHub issues: SX1262 AGC fix from MeshCore #3824 (#9), SET Region scope (#6), Telemetry (#4),
   Beep sounds (#8), accented Latin letters (#7), 200 contacts / 40 channels (#5). Checked on the device indoors
   (register set, beeps, accents from an app message, 73 KB heap); scope and telemetry not yet tried on air.
+- **v0.6.2 🟡:** room servers (#11: login, posts, `[ok]` and login after a restart checked against a W12 room server
+  in direct range), private key import/export from the app (#10, same key exported and imported back).
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
 ✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck
@@ -59,9 +61,6 @@ Ranked by importance against effort. Every release must pass the upgrade rules i
 Power audit (2026-11-14, USB meter at 5 V, battery switched out): screen on 200 mA, screen off 150 mA, GPS
 standby −30 mA, light sleep floor 60 mA (GPS awake); Bluetooth, speaker codec and RX gain each < 10 mA. To confirm
 in hours: a battery run-down test.
-
-**Room servers (#11) 🟡:** log in, read and post from the device (the server side stays out of scope). Tested
-with a W12 room server in direct range; other authors' names and rooms behind repeaters still to see.
 
 **Later (only if asked for):** repeater login and status, QR contact sharing, SD message export.
 
