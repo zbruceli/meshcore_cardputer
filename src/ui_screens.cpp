@@ -109,7 +109,7 @@ static int hexDecode(uint8_t* dest, const char* src, int max) {
 
 static void joinChannel(const char* name, const uint8_t* secret, int len) {
   int idx = client.joinChannel(name, secret, len);
-  if (idx < 0) { toast("Channel list full (8)"); go(S_INBOX); return; }
+  if (idx < 0) { toast("Channel list full"); go(S_INBOX); return; }
   toast("Joined channel");
   openChannel(idx, S_INBOX);
 }
