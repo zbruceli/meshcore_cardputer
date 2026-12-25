@@ -112,6 +112,55 @@ void quickSave() {
   if (!writeFile("/quick", quick, sizeof(quick))) Serial.println("quick save failed");
 }
 
+// ---- rooms ----
+
+static RoomRec rooms[ROOM_COUNT];
+
+static int roomFind(const uint8_t key[]) {
+  for (int i = 0; i < ROOM_COUNT; i++) if (memcmp(rooms[i].key, key, sizeof(rooms[i].key)) == 0) return i;
+  return -1;
+}
+
+static void roomsWrite() {
+  if (!writeFile("/rooms", rooms, sizeof(rooms))) Serial.println("rooms save failed");
+}
+
+static void roomDrop(int i) {
+  memmove(&rooms[i], &rooms[i + 1], (ROOM_COUNT - 1 - i) * sizeof(RoomRec));
+  memset(&rooms[ROOM_COUNT - 1], 0, sizeof(RoomRec));
+}
+
+void roomsLoad() {
+  recoverFile("/rooms");
+  if (!readFile("/rooms", rooms, sizeof(rooms))) memset(rooms, 0, sizeof(rooms));
+  for (int i = 0; i < ROOM_COUNT; i++) rooms[i].pass[ROOM_PASS_LEN - 1] = 0;
+}
+
+const char* roomPass(const uint8_t key[]) {
+  int i = roomFind(key);
+  return i < 0 ? NULL : rooms[i].pass;
+}
+
+void roomSave(const uint8_t key[], const char* pass) {
+  int i = roomFind(key);
+  if (i >= 0 && strcmp(rooms[i].pass, pass) == 0) return;
+  if (i < 0) {
+    static const uint8_t FREE[6] = {};
+    i = roomFind(FREE);
+    if (i < 0) { roomDrop(0); i = ROOM_COUNT - 1; }
+  }
+  memcpy(rooms[i].key, key, sizeof(rooms[i].key));
+  StrHelper::strncpy(rooms[i].pass, pass, ROOM_PASS_LEN);
+  roomsWrite();
+}
+
+void roomForget(const uint8_t key[]) {
+  int i = roomFind(key);
+  if (i < 0) return;
+  roomDrop(i);
+  roomsWrite();
+}
+
 // ---- contacts ----
 
 struct ContactRec {   // on-flash form of ContactInfo (minus the cached shared secret)

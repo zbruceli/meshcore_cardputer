@@ -43,6 +43,11 @@ struct PktLog {
 };
 struct RadioStats { uint32_t rx, rx_err, tx, rx_flood, rx_direct, tx_flood, tx_direct, tx_air, rx_air, at; };
 
+// room server login (a wrong password gets no answer at all, so failure is always a timeout)
+enum { LOGIN_IDLE, LOGIN_WAIT, LOGIN_OK, LOGIN_READ_ONLY, LOGIN_FAILED };
+#define ROOM_MAX_POST     150       // simple_room_server cuts longer posts
+#define ROOM_FRESH_MILLIS 1800000   // opening a room logs in again if it has been quiet for this long
+
 struct Discovered { uint8_t pub_key[PUB_KEY_SIZE]; int8_t snr_in4, snr_out4; uint32_t at; };   // SNR x4
 
 // test tab, part 2: tests that transmit. A shared mesh: few rounds, spaced out, nothing on Public.
@@ -105,6 +110,17 @@ class ChatClient : public MeshEventListener {
   void checkDMRetries();
   void testTick();
   void testCollect();
+  uint8_t login_key[PUB_KEY_SIZE];   // room being logged in to
+  char login_pass[ROOM_PASS_LEN];
+  int login_state = LOGIN_IDLE;
+  int login_tries = 0;
+  uint32_t login_until = 0;
+  uint8_t fresh_room[6];             // the room heard from last, and when
+  uint32_t fresh_at = 0;
+  void sendLoginAttempt();
+  void checkLogin();
+  uint32_t postAuthor(const mesh::Packet& pkt, const ContactInfo& room);
+
   void noteAppSend(const mesh::Packet& pkt);   // show what the phone app sends in our history too
   Msg* findOut(const uint8_t conv[], uint32_t sender_ts);
 
@@ -117,6 +133,7 @@ public:
   void onDiscoveredContact(ContactInfo& contact, bool is_new, uint8_t path_len, const uint8_t* path) override;
   void onControlDataRecv(const mesh::Packet* pkt) override;
   void onACKRecv(uint32_t ack_crc) override;
+  bool onUnhandledResponse(const ContactInfo& from, uint32_t tag, const uint8_t* data, uint8_t len) override;
   void onTraceRecv(mesh::Packet* pkt, uint32_t tag, uint32_t auth_code, uint8_t flags, const uint8_t* path_snrs,
                    const uint8_t* path_hashes, uint8_t path_len) override;
 
@@ -154,6 +171,11 @@ public:
   bool sendAdvert(bool flood);
   bool sendChannel(int channel_idx, const char* text);
   void sendDM(ContactInfo& to, const char* text);
+
+  // room servers: log in once, then their posts arrive like DMs and ours are sent as DMs
+  void loginRoom(const ContactInfo& room, const char* pass);   // the password is saved once it works
+  void refreshRoom(const ContactInfo& room);   // logs in again unless we heard from it lately
+  int  loginResult();                          // LOGIN_OK / _READ_ONLY / _FAILED once, else LOGIN_IDLE
 
   int  joinChannel(const char* name, const uint8_t* secret, int secret_len);   // index, or -1 if full
   void leaveChannel(int idx);

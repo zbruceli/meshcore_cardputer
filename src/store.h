@@ -46,6 +46,16 @@ int  quickCount();
 void quickLoad();
 void quickSave();             // packs, then saves
 
+// ---- room servers we logged in to (/rooms: ROOM_COUNT raw RoomRec, frozen layout; oldest first, key 0 = free) ----
+
+#define ROOM_COUNT     16
+#define ROOM_PASS_LEN  16     // MeshCore's limit of 15 + the terminating 0
+struct RoomRec { uint8_t key[6]; char pass[ROOM_PASS_LEN]; };   // key = public key prefix
+void roomsLoad();
+const char* roomPass(const uint8_t key[]);                   // NULL = never logged in ("" is a valid password)
+void roomSave(const uint8_t key[], const char* pass);        // when full, forgets the oldest
+void roomForget(const uint8_t key[]);
+
 // pre-v0.3 contact / channel files, read once to migrate into the companion engine; false if absent
 bool contactsLoad(BaseChatMesh& mesh);
 bool channelsLoad(BaseChatMesh& mesh);
@@ -60,7 +70,7 @@ enum { ST_RECV = 0, ST_SENDING, ST_SENT, ST_ACKED, ST_FAILED };
 struct Msg {
   uint32_t ts;          // our clock, for display
   uint32_t sender_ts;   // timestamp in the packet (kept across DM retries)
-  uint32_t ack;         // expected ACK crc (outgoing DM)
+  uint32_t ack;         // expected ACK crc (outgoing DM). Incoming room post: its author's public key prefix
   uint32_t deadline;    // millis() when the current DM attempt times out
   uint8_t  conv[CONV_ID_LEN];
   uint8_t  out;         // 1 = sent by us

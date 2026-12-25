@@ -60,7 +60,10 @@ Power audit (2026-11-14, USB meter at 5 V, battery switched out): screen on 200 
 standby −30 mA, light sleep floor 60 mA (GPS awake); Bluetooth, speaker codec and RX gain each < 10 mA. To confirm
 in hours: a battery run-down test.
 
-**Later (only if asked for):** repeater login and status, room servers, QR contact sharing, SD message export.
+**Room servers (#11) 🟡:** log in, read and post from the device (the server side stays out of scope). Tested
+with a W12 room server in direct range; other authors' names and rooms behind repeaters still to see.
+
+**Later (only if asked for):** repeater login and status, QR contact sharing, SD message export.
 
 **Shelved ⏸:**
 - Meshnology W12 port: 128×64 OLED and one button; use MeshCore's official W12 firmware with the phone app.

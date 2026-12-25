@@ -44,6 +44,11 @@ static void openChat(const uint8_t conv[], Screen back) {
   screen = S_CHAT;
 }
 
+static ContactInfo* roomByConv(const uint8_t conv[]) {   // NULL if it's a channel or a person
+  ContactInfo* c = conv[0] == CONV_DM ? client.contactByConv(conv) : NULL;
+  return c && c->type == ADV_TYPE_ROOM ? c : NULL;
+}
+
 // channels show their own name ("Public", "#hashtag", private name), DMs "@name"
 static void convName(char* dest, int sz, const uint8_t conv[]) {
   if (conv[0] == CONV_CHANNEL) {
@@ -52,7 +57,7 @@ static void convName(char* dest, int sz, const uint8_t conv[]) {
     snprintf(dest, sz, "%s", idx >= 0 && the_mesh.getChannel(idx, ch) ? ch.name : "?");
   } else {
     ContactInfo* c = client.contactByConv(conv);
-    if (c) snprintf(dest, sz, "@%s", c->name);
+    if (c) snprintf(dest, sz, c->type == ADV_TYPE_ROOM ? "[R]%s" : "@%s", c->name);
     else snprintf(dest, sz, "@%02x%02x%02x", conv[1], conv[2], conv[3]);
   }
 }
@@ -67,7 +72,7 @@ static void openChannel(int idx, Screen back) {
 
 // ================================================================ text editor (name, channel, frequency, clock)
 
-enum { F_NAME, F_CH_NAME, F_CH_KEY, F_FREQ, F_CLOCK, F_QUICK, F_SCOPE };
+enum { F_NAME, F_CH_NAME, F_CH_KEY, F_FREQ, F_CLOCK, F_QUICK, F_SCOPE, F_ROOM };
 struct EditField { const char* title; const char* prompt; const char* help; uint8_t max_len; };
 static const EditField FIELDS[] = {
   { "SET Name",      "Your name on the mesh:",       "Others see this name.",    31 },
@@ -77,6 +82,7 @@ static const EditField FIELDS[] = {
   { "SET Clock",     "Local date and time:",         "YYYY-MM-DD HH:MM",         16 },
   { "Quick reply",   "Quick reply text:",            "Empty removes it.",        QUICK_LEN - 1 },
   { "SET Scope",     "Region scope (as repeaters):", "Empty = no scope",         30 },
+  { "Room login",    "Room password:",               "Empty if it has none",     ROOM_PASS_LEN - 1 },
 };
 static int edit_field;
 static Screen edit_back;
@@ -180,6 +186,15 @@ static void keyEditEnter() {
       client.saveNode();
       toast(name[0] ? "Sends use this scope" : "Sends are unscoped");
       break;
+    }
+
+    case F_ROOM: {
+      ContactInfo* c = roomByConv(cur_conv);
+      if (!c) break;
+      client.loginRoom(*c, input);
+      toast("Logging in...");
+      openChat(cur_conv, S_CONTACT);
+      return;
     }
 
     case F_CLOCK: {
@@ -381,6 +396,7 @@ static void keyInbox(const Key& k) {
 
   if (k.code == K_ENTER && nconvs) {
     openChat(convs[sel].conv, S_INBOX);
+    if (ContactInfo* c = roomByConv(cur_conv)) client.refreshRoom(*c);
   } else if (k.code == K_CHAR && (k.ch == 'a' || k.ch == 'A')) {
     startEdit(F_CH_NAME, "#", S_INBOX);
   } else if (x && nconvs) {
@@ -426,6 +442,26 @@ static int wrap(const char* src, Line out[], int max, uint16_t color) {
   return n;
 }
 
+// Who wrote an incoming message, and where its text starts: channel texts are "name: text", room posts carry the
+// author's key prefix, a DM is from the contact.
+static const char* msgSender(const Msg* m, char* name, int sz) {
+  if (m->conv[0] == CONV_CHANNEL) {
+    const char* p = strstr(m->text, ": ");
+    snprintf(name, sz, "%.*s", p ? (int)(p - m->text) : 0, m->text);
+    return p ? p + 2 : m->text;
+  }
+  ContactInfo* c = client.contactByConv(m->conv);
+  if (c && c->type == ADV_TYPE_ROOM && m->ack) {
+    const uint8_t* key = (const uint8_t*)&m->ack;
+    c = the_mesh.lookupContactByPubKey(key, 4);
+    if (!c) mesh::Utils::toHex(name, key, 4);
+  } else if (!c) {
+    strcpy(name, "?");
+  }
+  if (c) snprintf(name, sz, "%s", c->name);
+  return m->text;
+}
+
 // Fills lines[] (newest first) with header + body lines of the open conversation.
 static int buildChatLines(int need) {
   int n = 0;
@@ -439,15 +475,8 @@ static int buildChatLines(int need) {
     if (m->out) {
       strcpy(sender, "me");
       if (is_channel) { const char* p = strstr(m->text, ": "); if (p) body = p + 2; }
-    } else if (is_channel) {
-      const char* p = strstr(m->text, ": ");
-      int l = p ? min((int)(p - m->text), 31) : 0;
-      memcpy(sender, m->text, l);
-      sender[l] = 0;
-      if (p) body = p + 2;
     } else {
-      ContactInfo* c = client.contactByConv(m->conv);
-      snprintf(sender, sizeof(sender), "%s", c ? c->name : "?");
+      body = msgSender(m, sender, sizeof(sender));
     }
 
     Line msg_lines[12];
@@ -494,6 +523,7 @@ static void drawQuickPick() {
 }
 
 static int chatMaxLen() {   // channel texts go out as "name: text"
+  if (roomByConv(cur_conv)) return ROOM_MAX_POST;
   return cur_conv[0] == CONV_CHANNEL ? MAX_TEXT_LEN - strlen(client.node().node_name) - 2 : MAX_TEXT_LEN;
 }
 
@@ -532,7 +562,7 @@ static void drawChat() {
   const char* ent = input[0] ? "ENT send " : "ENT quick";
   char hint[COLS + 1];
   if (loc_wait) snprintf(hint, sizeof(hint), "GPS fix %3us %dsat    ` cancel", (unsigned)gpsSearchSecs(), gpsSats());
-  else snprintf(hint, sizeof(hint), cur_conv[0] == CONV_CHANNEL ? "%s Fn+R @  Fn;. scroll" : "%s Fn;. scroll ` back", ent);
+  else snprintf(hint, sizeof(hint), cur_conv[0] == CONV_CHANNEL || roomByConv(cur_conv) ? "%s Fn+R @  Fn;. scroll" : "%s Fn;. scroll ` back", ent);
   drawHints(hint);
 }
 
@@ -543,11 +573,9 @@ static void mentionSender(int max_len) {
   int n = 0;
   for (int i = msgCount() - 1; i >= 0 && n < 8; i--) {
     Msg* m = msgAt(i);
-    const char* p = strstr(m->text, ": ");
-    if (m->out || !p || memcmp(m->conv, cur_conv, CONV_ID_LEN) != 0) continue;
-    int l = min((int)(p - m->text), 31);
-    memcpy(names[n], m->text, l);
-    names[n][l] = 0;
+    if (m->out || memcmp(m->conv, cur_conv, CONV_ID_LEN) != 0) continue;
+    msgSender(m, names[n], sizeof(names[n]));
+    if (!names[n][0]) continue;
     bool seen = false;
     for (int j = 0; j < n; j++) seen |= strcmp(names[j], names[n]) == 0;
     if (!seen) n++;
@@ -589,7 +617,7 @@ static void keyChat(const Key& k) {
   int max_len = chatMaxLen();
   if (picking) { keyQuickPick(k, max_len); return; }
   if (loc_wait && k.code == K_BACK) { loc_wait = false; toast("Location cancelled"); return; }
-  if (is_channel && k.code == K_CHAR && k.fn && (k.ch == 'r' || k.ch == 'R')) {
+  if ((is_channel || roomByConv(cur_conv)) && k.code == K_CHAR && k.fn && (k.ch == 'r' || k.ch == 'R')) {
     mentionSender(max_len);
     return;
   }
@@ -875,7 +903,8 @@ static void drawContact() {
     }
     drawRow(5, false, "GPS", s);
   }
-  drawHints(c->type == ADV_TYPE_CHAT ? "ENT msg F fav R rst S shr Xdel" : "F fav  R reset  S share  X del");
+  if (c->type == ADV_TYPE_ROOM) drawHints("ENT open P pass F fav R S Xdel");
+  else drawHints(c->type == ADV_TYPE_CHAT ? "ENT msg F fav R rst S shr Xdel" : "F fav  R reset  S share  X del");
 }
 
 static void keyContact(const Key& k) {
@@ -886,6 +915,10 @@ static void keyContact(const Key& k) {
 
   if (k.code == K_ENTER && c->type == ADV_TYPE_CHAT) {
     openChat(cur_conv, S_CONTACT);
+  } else if (c->type == ADV_TYPE_ROOM && (k.code == K_ENTER || ch == 'P')) {   // first time, or P: ask the password
+    if (ch == 'P' || !roomPass(c->id.pub_key)) { startEdit(F_ROOM, "", S_CONTACT); return; }
+    openChat(cur_conv, S_CONTACT);
+    client.refreshRoom(*c);
   } else if (ch == 'F') {
     c->flags ^= 1;
     if (client.node().telemetry_mode_base == TELEM_MODE_ALLOW_FLAGS) client.telemetryFavsSync();

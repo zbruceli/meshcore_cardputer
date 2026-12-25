@@ -421,6 +421,12 @@ bool uiLoop() {
     g0_down = 0;
   }
 
+  switch (client.loginResult()) {
+    case LOGIN_OK:        toast("Logged in to the room"); break;
+    case LOGIN_READ_ONLY: toast("Logged in (read only)"); break;
+    case LOGIN_FAILED:    toast("No reply: password or range?"); break;
+  }
+
   if (msg_added != seen_added) {
     seen_added = msg_added;
     Msg* m = msgAt(msgCount() - 1);

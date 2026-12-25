@@ -252,6 +252,7 @@ void ChatClient::logStatus() {
 
 void ChatClient::loop() {
   checkDMRetries();
+  checkLogin();
   testTick();
   if (air_min_count == 0 || millis() - air_min_at >= 60000) {   // TX airtime once a minute, for the last hour
     air_min_at = millis();
@@ -324,8 +325,14 @@ void ChatClient::clockVote(uint32_t ts, uint8_t src) {
 
 void ChatClient::onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8_t txt_type,
                                uint32_t sender_timestamp, const char* text) {
-  if (txt_type != TXT_TYPE_PLAIN) return;   // CLI replies, room server posts: the app shows those
-  clockVote(sender_timestamp, from.id.pub_key[0]);
+  bool post = txt_type == TXT_TYPE_SIGNED_PLAIN && from.type == ADV_TYPE_ROOM;
+  if (txt_type != TXT_TYPE_PLAIN && !post) return;   // CLI replies: the app shows those
+  if (post) {
+    memcpy(fresh_room, from.id.pub_key, sizeof(fresh_room));
+    fresh_at = millis();
+  } else {
+    clockVote(sender_timestamp, from.id.pub_key[0]);   // not for posts: they can be days old
+  }
   uint8_t conv[CONV_ID_LEN];
   convOfContact(conv, from);
   for (int i = msgCount() - 1; i >= 0; i--) {   // a retry of a message we already have (it was ACKed again)
@@ -336,6 +343,10 @@ void ChatClient::onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8
   Msg* m = msgAdd();
   memcpy(m->conv, conv, CONV_ID_LEN);
   m->ts = now();
+  if (post) {
+    m->ack = postAuthor(*pkt, from);
+    if (sender_timestamp > CLOCK_SANE_MIN && sender_timestamp < m->ts) m->ts = sender_timestamp;   // when it was posted
+  }
   m->sender_ts = sender_timestamp;
   m->unread = 1;
   StrHelper::strncpy(m->text, text, sizeof(m->text));
@@ -418,6 +429,8 @@ void ChatClient::sendDM(ContactInfo& to, const char* text) {
   Msg* m = msgAdd();
   convOfContact(m->conv, to);
   m->ts = m->sender_ts = now();
+  // a room takes a post with the same timestamp as our login (or last post) for a retry and drops it
+  if (to.type == ADV_TYPE_ROOM) m->sender_ts = the_mesh.getRTCClock()->getCurrentTimeUnique();
   m->out = 1;
   StrHelper::strncpy(m->text, text, sizeof(m->text));
   sendDMAttempt(*m, to);
@@ -461,6 +474,77 @@ void ChatClient::checkDMRetries() {
     }
     sendDMAttempt(*m, *to);
   }
+}
+
+// ---- room servers ----
+
+void ChatClient::loginRoom(const ContactInfo& room, const char* pass) {
+  memcpy(login_key, room.id.pub_key, PUB_KEY_SIZE);
+  StrHelper::strncpy(login_pass, pass, sizeof(login_pass));
+  login_tries = 0;
+  sendLoginAttempt();
+}
+
+void ChatClient::refreshRoom(const ContactInfo& room) {
+  const char* pass = roomPass(room.id.pub_key);
+  if (!pass || login_state == LOGIN_WAIT) return;
+  if (fresh_at && millis() - fresh_at < ROOM_FRESH_MILLIS &&
+      memcmp(fresh_room, room.id.pub_key, sizeof(fresh_room)) == 0) return;
+  loginRoom(room, pass);
+}
+
+void ChatClient::sendLoginAttempt() {
+  ContactInfo* room = the_mesh.lookupContactByPubKey(login_key, PUB_KEY_SIZE);
+  uint32_t est_timeout;
+  int rc = room ? the_mesh.sendLogin(*room, login_pass, est_timeout) : MSG_SEND_FAILED;
+  login_state = rc == MSG_SEND_FAILED ? LOGIN_FAILED : LOGIN_WAIT;
+  login_until = millis() + est_timeout + 3000;   // the estimate is for an ACK; this reply is longer and sent later
+  login_tries++;
+  if (Serial) Serial.printf("room login try %d: %s\n", login_tries,
+                            rc == MSG_SEND_FAILED ? "failed" : rc == MSG_SEND_SENT_FLOOD ? "flood" : "direct");
+}
+
+void ChatClient::checkLogin() {
+  if (login_state != LOGIN_WAIT || (int32_t)(millis() - login_until) < 0) return;
+  ContactInfo* room = the_mesh.lookupContactByPubKey(login_key, PUB_KEY_SIZE);
+  if (!room || login_tries >= 2) { login_state = LOGIN_FAILED; return; }
+  if (room->out_path_len != OUT_PATH_UNKNOWN) {   // the direct path may be stale: flood the second try
+    the_mesh.resetPathTo(*room);
+    saveContacts();
+  }
+  sendLoginAttempt();
+}
+
+// [RESP_SERVER_LOGIN_OK] [0] [admin] [permissions] ...  The engine only knows logins the phone app started.
+bool ChatClient::onUnhandledResponse(const ContactInfo& from, uint32_t tag, const uint8_t* data, uint8_t len) {
+  if (login_state != LOGIN_WAIT || len < 4 || data[0] != RESP_SERVER_LOGIN_OK ||
+      memcmp(from.id.pub_key, login_key, PUB_KEY_SIZE) != 0) return false;
+  login_state = (data[3] & 3) >= 2 ? LOGIN_OK : LOGIN_READ_ONLY;   // ClientACL.h: 2 = read/write, 3 = admin
+  memcpy(fresh_room, login_key, sizeof(fresh_room));
+  fresh_at = millis();
+  roomSave(login_key, login_pass);
+  if (Serial) Serial.printf("room login ok, permissions %d\n", data[3]);
+  return true;
+}
+
+int ChatClient::loginResult() {
+  if (login_state <= LOGIN_WAIT) return LOGIN_IDLE;
+  int r = login_state;
+  login_state = LOGIN_IDLE;
+  return r;
+}
+
+// A post carries its author's public key prefix, which the engine passes to the app but not to us:
+// [dest hash] [src hash] [MAC + ciphertext] -> [timestamp:4] [flags] [author:4] [text]. 0 = unknown.
+uint32_t ChatClient::postAuthor(const mesh::Packet& pkt, const ContactInfo& room) {
+  uint8_t data[MAX_PACKET_PAYLOAD + 1];
+  const int ofs = 2 * PATH_HASH_SIZE;
+  uint32_t author = 0;
+  if (pkt.payload_len <= ofs + CIPHER_MAC_SIZE) return 0;
+  int len = mesh::Utils::MACThenDecrypt(room.getSharedSecret(the_mesh.self_id), data, &pkt.payload[ofs],
+                                        pkt.payload_len - ofs);
+  if (len >= 9) memcpy(&author, &data[5], 4);
+  return author;
 }
 
 // ---- channels ----
@@ -524,6 +608,7 @@ void ChatClient::deleteContact(ContactInfo& c) {
   uint8_t conv[CONV_ID_LEN];
   convOfContact(conv, c);
   store.deleteBlobByKey(c.id.pub_key, PUB_KEY_SIZE);
+  roomForget(c.id.pub_key);
   the_mesh.removeContact(c);   // invalidates c
   msgsDeleteConv(conv);
   saveContacts();
