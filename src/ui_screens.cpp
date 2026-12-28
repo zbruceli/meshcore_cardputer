@@ -4,6 +4,7 @@
 #include "chat_client.h"
 #include "presets.h"
 #include "wardrive.h"
+#include "voice.h"
 
 static const Screen TABS[] = { S_INBOX, S_CONTACTS, S_REPEATERS, S_RADIO, S_SETTINGS, S_TEST };   // 6 only if on
 
@@ -33,6 +34,9 @@ bool screenShowsConv(const uint8_t conv[]) {
   return screen == S_CHAT && memcmp(conv, cur_conv, CONV_ID_LEN) == 0;
 }
 
+static bool talking;                   // recording a voice message, in place of the conversation
+static uint32_t talk_ms;               // when Space went down
+
 static void openChat(const uint8_t conv[], Screen back) {
   memcpy(cur_conv, conv, CONV_ID_LEN);
   chat_back = back;
@@ -40,6 +44,7 @@ static void openChat(const uint8_t conv[], Screen back) {
   reply_back = 0;
   picking = false;
   loc_wait = false;
+  talking = false;
   input[0] = 0;
   screen = S_CHAT;
 }
@@ -462,9 +467,34 @@ static const char* msgSender(const Msg* m, char* name, int sz) {
   return m->text;
 }
 
+static VoiceEnv chat_voice;   // the newest voice message on the screen, total 0 = none
+
+// A voice message shows as a label with its state instead of the raw "VE3:..." text.
+static void voiceLabel(char* s, int sz, const Msg* m, const VoiceEnv& env) {
+  char st[24] = "";
+  if (m->out) {
+    int o = vmOutFind(env.sid);
+    if (o < 0) strcpy(st, ": expired");                     // or sent from the phone app
+    else {
+      int sent = 0;
+      for (int i = 0; i < vm_out[o].total(); i++) sent += vm_out[o].sends[i] > 0;
+      if (sent == vm_out[o].total()) strcpy(st, ": fetched");
+    }
+  } else if (m->conv[0] != CONV_DM) { }                     // only fetched from the contact who sent it
+  else if (!vmPlayable(env)) strcpy(st, ": can't play");
+  else if (client.voiceIsCurrent(m->conv, env)) {
+    if (voiceClipOn()) strcpy(st, ": playing");
+    else if (vmComplete()) strcpy(st, ": ready");
+    else if (client.voiceState() == VOICE_WAIT) snprintf(st, sizeof(st), ": getting %d/%d", vm_clip.got, env.total);
+    else if (vm_clip.got) snprintf(st, sizeof(st), ": got %d/%d", vm_clip.got, env.total);
+  }
+  snprintf(s, sz, "[Voice %us%s]", env.secs, st);
+}
+
 // Fills lines[] (newest first) with header + body lines of the open conversation.
 static int buildChatLines(int need) {
   int n = 0;
+  chat_voice.total = 0;
   bool is_channel = cur_conv[0] == CONV_CHANNEL;
   for (int i = msgCount() - 1; i >= 0 && n < need; i--) {
     Msg* m = msgAt(i);
@@ -478,6 +508,11 @@ static int buildChatLines(int need) {
     } else {
       body = msgSender(m, sender, sizeof(sender));
     }
+
+    VoiceEnv env;
+    char label[40];
+    bool is_voice = vmParse(body, env);
+    if (is_voice) { voiceLabel(label, sizeof(label), m, env); body = label; }
 
     Line msg_lines[12];
     char hdr[48], t[8];
@@ -493,6 +528,7 @@ static int buildChatLines(int need) {
     int k = wrap(hdr, msg_lines, 1, m->status == ST_FAILED ? C_ALERT : C_DIM);
     k += wrap(body, &msg_lines[k], 11, C_FG);
     while (k > 0 && n < MAX_LINES) lines[n++] = msg_lines[--k];
+    if (is_voice && !m->out && !is_channel && !chat_voice.total && n > chat_scroll) chat_voice = env;
   }
   return n;
 }
@@ -543,11 +579,55 @@ static void pickLocation() {
   loc_prev = gps_pos.at;
 }
 
+bool screenVoice() { return screen == S_CHAT && talking; }
+
+static void drawTalk() {
+  char s[COLS + 8] = "";
+  switch (voice.state) {
+    case V_READY:  strcpy(s, "Hold SPACE and talk"); break;
+    case V_REC:    snprintf(s, sizeof(s), "TALK NOW  %d.%d / %d s", voice.frames / 25, voice.frames % 25 * 10 / 25,
+                            VOICE_MAX_MS / 1000); break;
+    case V_RECORDED:
+    case V_PLAY:
+    case V_PLAYED: strcpy(s, "This is how it sounds..."); break;
+    case V_DONE:   snprintf(s, sizeof(s), "Send these %d.%d s?", voice.frames / 25, voice.frames % 25 * 10 / 25); break;
+    case V_FAILED: strcpy(s, "Audio failed (memory?)"); break;
+    default:       strcpy(s, "Keep holding, mic starts..."); break;
+  }
+  drawRow(0, voice.state == V_REC, s, NULL, voice.state == V_FAILED ? C_ALERT : C_FG);
+  if (voice.state == V_REC) canvas.fillRect(0, BODY_Y + ROW_H + 4, min(SCR_W, voice.peak * SCR_W / 32768), 8, C_FG);
+  drawRow(3, false, "Not encrypted: anyone in radio", NULL, C_DIM);
+  drawRow(4, false, "range could listen. Kept until", NULL, C_DIM);
+  drawRow(5, false, "power off for them to fetch.", NULL, C_DIM);
+  if (voice.state == V_DONE) drawHints("ENT send P play SPC redo ` no");
+  else if (voice.state == V_PLAY) drawHints("Fn;. volume          ` cancel");
+  else drawHints("Hold SPACE: record   ` cancel");
+}
+
+static void keyTalk(const Key& k) {
+  char c = k.code == K_CHAR ? tolower(k.ch) : 0;
+  if (k.code == K_BACK) talking = false;
+  else if (c == ' ') voiceRecord();
+  else if (c == 'p') voiceReplay();
+  else if (k.code == K_UP || (c == ';' && !k.fn)) voiceVolume(1);
+  else if (k.code == K_DOWN || (c == '.' && !k.fn)) voiceVolume(-1);
+  else if (k.code == K_ENTER && voice.state == V_DONE && voice.frames) {
+    ContactInfo* to = client.contactByConv(cur_conv);
+    if (to) client.voiceSend(*to, voice_bits, voice.frames * VM_FRAME_BYTES);
+    else toast("Contact no longer exists");
+    talking = false;
+    chat_scroll = 0;
+  }
+}
+
+static bool canTalk() { return prefs.voice && cur_conv[0] == CONV_DM && !roomByConv(cur_conv); }
+
 static void drawChat() {
   char title[34];
   convName(title, sizeof(title), cur_conv);
   markConvRead();
   drawStatus(title);
+  if (talking) { drawTalk(); return; }
   if (picking) { drawQuickPick(); return; }
   int compose = inputRows(input, 3);   // compose line grows up to 3 rows, history gets the rest
   const int visible = BODY_ROWS - compose;
@@ -563,6 +643,10 @@ static void drawChat() {
   char hint[COLS + 1];
   if (loc_wait) snprintf(hint, sizeof(hint), "GPS fix %3us %dsat    ` cancel", (unsigned)gpsSearchSecs(), gpsSats());
   else snprintf(hint, sizeof(hint), cur_conv[0] == CONV_CHANNEL || roomByConv(cur_conv) ? "%s Fn+R @  Fn;. scroll" : "%s Fn;. scroll ` back", ent);
+  if (voiceClipOn()) strcpy(hint, "Fn+P stop  Fn;. volume");
+  else if (client.voiceState() == VOICE_WAIT) strcpy(hint, "Fetching the voice... ` cancel");
+  else if (chat_voice.total && !input[0] && !loc_wait) strcpy(hint, canTalk() ? "Fn+P play hold SPC:voice `back" : "Fn+P play  Fn;. scroll ` back");
+  else if (canTalk() && !input[0] && !loc_wait) strcpy(hint, "ENT quick hold SPC:voice `back");
   drawHints(hint);
 }
 
@@ -615,10 +699,34 @@ static void keyQuickPick(const Key& k, int max_len) {
 static void keyChat(const Key& k) {
   bool is_channel = cur_conv[0] == CONV_CHANNEL;
   int max_len = chatMaxLen();
+  if (talking) { keyTalk(k); return; }
   if (picking) { keyQuickPick(k, max_len); return; }
   if (loc_wait && k.code == K_BACK) { loc_wait = false; toast("Location cancelled"); return; }
   if ((is_channel || roomByConv(cur_conv)) && k.code == K_CHAR && k.fn && (k.ch == 'r' || k.ch == 'R')) {
     mentionSender(max_len);
+    return;
+  }
+  if (k.code == K_CHAR && k.fn && (k.ch == 'p' || k.ch == 'P')) {   // voice message: play / stop
+    if (voiceClipOn()) voiceClipStop();
+    else if (client.voiceState() == VOICE_WAIT) { }
+    else if (!chat_voice.total) toast("No voice message here");
+    else if (const char* err = client.voiceFetch(cur_conv, chat_voice)) toast(err);
+    else if (client.voiceState() != VOICE_WAIT) voiceClipPlay();
+    return;
+  }
+  if (k.code == K_CHAR && k.ch == ' ' && !k.fn && !input[0] && !loc_wait && canTalk()) {   // held: record a voice message
+    if (voiceOpen() || client.voiceState() == VOICE_WAIT) { toast("Voice is busy"); return; }
+    talking = true;        // at once, because the mic needs a second; a short tap goes back (screenTick)
+    talk_ms = millis();
+    voiceRecord();
+    return;
+  }
+  if (client.voiceState() == VOICE_WAIT && k.code == K_BACK) { client.voiceCancel(); return; }
+  if (voiceClipOn() && (k.code == K_UP || k.code == K_DOWN)) {
+    voiceVolume(k.code == K_UP ? 1 : -1);
+    char s[16];
+    snprintf(s, sizeof(s), "Volume %d", voice.vol);
+    toast(s);
     return;
   }
   if (editText(input, max_len, k)) return;
@@ -1519,6 +1627,13 @@ static void keyPacket(const Key& k) {
 }
 
 bool screenTick() {
+  static uint32_t voice_drawn;
+  if (screenVoice() && voice.state <= V_READY && millis() - talk_ms < 400 && !M5Cardputer.Keyboard.isPressed()) {
+    talking = false;       // only a tap
+    toast("Hold SPACE to talk");
+    return true;
+  }
+  if (screenVoice() && millis() - voice_drawn >= 100) { voice_drawn = millis(); return true; }
   if (screen == S_CHAT && loc_wait) {   // "my location": add it once the fix arrives
     if (gps_pos.at != loc_prev) { loc_wait = false; addLocation(); return true; }
     if (!gps_req) { loc_wait = false; toast("No GPS fix: try outdoors"); return true; }
@@ -1545,7 +1660,7 @@ bool screenTick() {
 
 // settings rows (the quick-reply list returns to its row)
 enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_SCOPE, SET_AUTOADD, SET_OVERWRITE,
-       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_TELEM, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
+       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_VOICE, SET_MEDIA, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_TELEM, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
 
 // ================================================================ quick replies (from SET)
 
@@ -1633,6 +1748,8 @@ static void drawSettings() {
       case SET_BEEP:    label = "Beep";
         if (prefs.beep % 4) snprintf(v, sizeof(v), "< beep %d >", prefs.beep % 4); else strcpy(v, "< off >");
         break;
+      case SET_VOICE:   label = "Send voice"; strcpy(v, prefs.voice ? "< on >" : "< off >"); break;
+      case SET_MEDIA:   label = "Voice on 911 MHz"; strcpy(v, prefs.voice_media ? "< on >" : "< off >"); break;
       case SET_QUICK:   label = "Quick replies"; snprintf(v, sizeof(v), "%d", quickCount()); break;
       case SET_TEST:    label = "Test tab"; strcpy(v, prefs.test_tab ? "< on >" : "< off >"); break;
       case SET_TZ:      label = "Time zone"; snprintf(v, sizeof(v), "< UTC%+d >", prefs.tz_hours); break;
@@ -1746,6 +1863,15 @@ ui_prefs:   // the device's own settings
     case SET_THEME:  prefs.theme = (prefs.theme + NUM_THEMES + d) % NUM_THEMES; themeApply(); break;
     case SET_SCREEN: prefs.screen_off = (prefs.screen_off + 6 + d) % 6; break;
     case SET_BEEP:   prefs.beep = (prefs.beep % 4 + 4 + d) % 4; beepPlay(prefs.beep); break;
+    case SET_VOICE:
+      prefs.voice = !prefs.voice;
+      if (prefs.voice) toast("Voice is NOT encrypted");
+      break;
+    case SET_MEDIA:   // US only: MediaMesh's frequency
+      if (!prefs.voice_media && (np.freq < 902 || np.freq > 928)) { toast("Only on 902-928 MHz"); return; }
+      prefs.voice_media = !prefs.voice_media;
+      if (prefs.voice_media) toast("For voice from MediaMesh");
+      break;
     case SET_TEST:   prefs.test_tab = !prefs.test_tab; break;
     case SET_GPS:    prefs.gps = (prefs.gps + 3 + d) % 3; gpsApply(); break;
     case SET_TZ:     prefs.tz_hours = constrain(prefs.tz_hours + d, -12, 14); break;

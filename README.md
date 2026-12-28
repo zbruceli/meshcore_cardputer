@@ -33,6 +33,8 @@ and repeaters.
 - **Setup without a phone:** region → name → time zone → on air. Nothing is sent before a region is chosen.
 - **Messages:** Public, `#hashtag` and private channels, direct messages with delivery marks and retries,
   `@[name]` replies, quick replies, your location as a `geo:` link, unread counts, beep.
+- **Voice messages (experimental):** up to 5 s in a DM, **not encrypted**. Works with the WadaMesh TAK fork; built for
+  MeshCore SAR and MeshCore Open TAK too.
 - **Room servers:** log in, read and post, like any other chat. The password is remembered.
 - **Contacts and repeaters:** auto-added from adverts, favourites, share, filter by typing, repeater discovery
   with SNR both ways, a map of everyone with a known location. Lists sort by latest activity.
@@ -92,6 +94,9 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
   compose line, `Enter` sends it. `0` **My location** adds a `geo:` link with your GPS position (it waits for a
   fix if the last one is old; `` ` `` cancels). Edit them in SET > **Quick replies** (`Enter` edit or add, `Del`
   twice remove).
+- **Voice messages** (DMs only): turn on SET > **Send voice**, then hold `Space` on an empty line and talk; `Enter`
+  sends, `P` plays it again. It stays available to the other side until you power off. `Fn+P` plays a received one.
+  Audio from MediaMesh devices (US) needs SET > **Voice on 911 MHz**. Anyone in radio range could listen in.
 - **1 MSG:** `Enter` opens. `A` adds a channel (`#name`, or a name then its key), `X` twice leaves or deletes.
 - **2 CON:** type to filter, `` ` `` clears. In a contact: `Enter` message, `F` favourite, `R` reset path, `S`
   share (zero-hop advert), `X` twice delete. Contacts with a location show distance and direction.
@@ -105,7 +110,7 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
 - **4 RAD:** `Enter` flood advert, `Z` zero-hop advert (only direct neighbours hear it).
 - **5 SET:** `;` `.` move, `,` `/` change, `Enter` edit. Radio (region, or frequency, bandwidth, SF, coding rate,
   TX power, path hash), auto-add and overwrite-oldest, Bluetooth and **App PIN**, brightness, **Colours**, screen
-  off, beep, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, my ID, firmware
+  off, beep, send voice, voice on 911 MHz, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, my ID, firmware
   version, factory reset (`Enter` twice).
   - **GPS** `off` / `clock` (sets the clock every 6 h) / `location` (also a fresh position every 10 min, used as
     your node's location). **My location**: `Enter` gets a fresh fix in any mode. **Loc in adverts** shares your
@@ -165,3 +170,4 @@ Docs: [PRD.md](PRD.md) (scope) · [roadmap_plan.md](roadmap_plan.md) (status, pr
 
 Built on [MeshCore](https://github.com/meshcore-dev/MeshCore) and [M5Cardputer](https://github.com/m5stack/M5Cardputer);
 pins from [MeshCore-Cardputer-ADV](https://github.com/Stachugit/MeshCore-Cardputer-ADV). License: [MIT](LICENSE).
+Voice uses [Codec 2](https://github.com/sh123/esp32_codec2) (LGPL-2.1).

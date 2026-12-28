@@ -7,6 +7,7 @@
 #include <MyMesh.h>
 #include <helpers/MultiSerialInterface.h>
 #include "store.h"
+#include "voice_msg.h"
 
 // Repeater discovery control packets (as simple_repeater; MyMesh.h stopped defining them in 1.19)
 #ifndef CTL_TYPE_NODE_DISCOVER_REQ
@@ -47,6 +48,13 @@ struct RadioStats { uint32_t rx, rx_err, tx, rx_flood, rx_direct, tx_flood, tx_d
 enum { LOGIN_IDLE, LOGIN_WAIT, LOGIN_OK, LOGIN_READ_ONLY, LOGIN_FAILED };
 #define ROOM_MAX_POST     150       // simple_room_server cuts longer posts
 #define ROOM_FRESH_MILLIS 1800000   // opening a room logs in again if it has been quiet for this long
+
+// voice messages: the audio is only fetched when the user presses play
+enum { VOICE_IDLE, VOICE_WAIT, VOICE_FAILED };
+#define VOICE_MAX_ASKS 4
+#define VOICE_MEDIA_WAIT 3000   // on the second frequency: for the first packet
+#define VOICE_COPY_WAIT  8000   // the same when the sender first has to make a Codec 2 copy
+#define VOICE_MEDIA_NEXT 1500   // and between packets
 
 struct Discovered { uint8_t pub_key[PUB_KEY_SIZE]; int8_t snr_in4, snr_out4; uint32_t at; };   // SNR x4
 
@@ -121,6 +129,20 @@ class ChatClient : public MeshEventListener {
   void checkLogin();
   uint32_t postAuthor(const mesh::Packet& pkt, const ContactInfo& room);
 
+  uint8_t voice_conv[CONV_ID_LEN];   // who the clip in memory is from
+  uint8_t voice_state = VOICE_IDLE;
+  uint8_t voice_asks = 0;            // requests sent since play was pressed
+  uint32_t voice_rx = 0, voice_until = 0;
+  bool voice_media = true;   // where audio last came from: MediaMesh's frequency, or the mesh
+  bool mediaOk();
+  uint32_t voiceQuiet();
+  bool voiceAsk();
+  void checkVoice();
+  VoiceReq voice_serve = { -1, 0, false, false };   // the request being answered, mask = packets still to send
+  uint32_t voice_serve_at = 0, voice_serve_until = 0;
+  void voiceServe(VoiceReq& r, bool by_dm);
+  void serveVoice();
+
   void noteAppSend(const mesh::Packet& pkt);   // show what the phone app sends in our history too
   Msg* findOut(const uint8_t conv[], uint32_t sender_ts);
 
@@ -133,6 +155,7 @@ public:
   void onDiscoveredContact(ContactInfo& contact, bool is_new, uint8_t path_len, const uint8_t* path) override;
   void onControlDataRecv(const mesh::Packet* pkt) override;
   void onACKRecv(uint32_t ack_crc) override;
+  void onRawDataRecv(mesh::Packet* pkt) override;
   bool onUnhandledResponse(const ContactInfo& from, uint32_t tag, const uint8_t* data, uint8_t len) override;
   void onTraceRecv(mesh::Packet* pkt, uint32_t tag, uint32_t auth_code, uint8_t flags, const uint8_t* path_snrs,
                    const uint8_t* path_hashes, uint8_t path_len) override;
@@ -171,6 +194,15 @@ public:
   bool sendAdvert(bool flood);
   bool sendChannel(int channel_idx, const char* text);
   void sendDM(ContactInfo& to, const char* text);
+
+  // voice messages: NULL = fetching (or already here: vmComplete()), else why not
+  const char* voiceFetch(const uint8_t conv[], const VoiceEnv& env);
+  void voiceSend(ContactInfo& to, const uint8_t* bits, int bytes);   // sends the message; the audio goes out on request
+  void voiceCancel() { voice_state = VOICE_IDLE; radio_driver.backToMesh(); }
+  uint8_t voiceState() const { return voice_state; }
+  bool voiceIsCurrent(const uint8_t conv[], const VoiceEnv& env) const {
+    return vm_clip.env.total && vm_clip.env.sid == env.sid && memcmp(conv, voice_conv, CONV_ID_LEN) == 0;
+  }
 
   // room servers: log in once, then their posts arrive like DMs and ours are sent as DMs
   void loginRoom(const ContactInfo& room, const char* pass);   // the password is saved once it works

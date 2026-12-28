@@ -29,6 +29,8 @@ repeaters hear them · two friends DMing with delivery confirmation · phone-app
   `[ok]` `[x]`, 3 attempts (the last floods). Channel sends show `[heard N]` repeater echoes. Quick replies: up
   to 8 saved texts (edited in settings), offered by `Enter` on an empty compose line. 96 messages kept; when
   full, the busiest conversation loses its oldest. Beep and toast for new messages.
+- **Voice messages** (experimental, off by default): up to 5 s in a DM, Codec 2 in the VE3 format of MeshCore SAR,
+  Open TAK and WadaMesh TAK; the audio is fetched on play and is not encrypted. No photos, no channels.
 - **Contacts:** auto-added from adverts by type (default chat + repeaters, MeshCore's advice), overwrite oldest
   when full (favourites kept), un-added adverts listed with `+`; favourite, delete, reset path, share, filter.
   Max 100. Lists sort favourites first, then by latest message or advert.

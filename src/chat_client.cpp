@@ -2,6 +2,7 @@
 #include "chat_client.h"
 #include "target.h"
 #include "wardrive.h"
+#include "voice.h"
 
 
 ChatClient client;
@@ -253,6 +254,8 @@ void ChatClient::logStatus() {
 void ChatClient::loop() {
   checkDMRetries();
   checkLogin();
+  checkVoice();
+  serveVoice();
   testTick();
   if (air_min_count == 0 || millis() - air_min_at >= 60000) {   // TX airtime once a minute, for the last hour
     air_min_at = millis();
@@ -333,6 +336,11 @@ void ChatClient::onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8
   } else {
     clockVote(sender_timestamp, from.id.pub_key[0]);   // not for posts: they can be days old
   }
+  if (!post && vmIsTextRequest(text)) {   // a voice app asking for our audio: not for the chat
+    VoiceReq r;
+    if (prefs.voice && vmParseTextRequest(text, from.id.pub_key, r)) voiceServe(r, true);
+    return;
+  }
   uint8_t conv[CONV_ID_LEN];
   convOfContact(conv, from);
   for (int i = msgCount() - 1; i >= 0; i--) {   // a retry of a message we already have (it was ACKed again)
@@ -350,6 +358,129 @@ void ChatClient::onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8
   m->sender_ts = sender_timestamp;
   m->unread = 1;
   StrHelper::strncpy(m->text, text, sizeof(m->text));
+  VoiceEnv env;   // some devices send the audio right after the message, without being asked
+  if (!post && vmParse(text, env) && vmPlayable(env) && voice_state != VOICE_WAIT && !voiceOpen()) {
+    vmStart(env, millis());
+    memcpy(voice_conv, conv, CONV_ID_LEN);
+    voice_state = VOICE_IDLE;
+    voice_rx = 0;
+  }
+}
+
+// ---- voice messages (voice_msg.h) ----
+
+// How long to wait for the next packet before asking again: a few packets' airtime over the whole path
+uint32_t ChatClient::voiceQuiet() {
+  ContactInfo* c = contactByConv(voice_conv);
+  int hops = c && c->out_path_len != OUT_PATH_UNKNOWN ? c->out_path_len & 63 : 0;
+  return 4000 + 3 * radio_driver.getEstAirtimeFor(VM_PKT_BYTES + 8) * (hops + 1);
+}
+
+bool ChatClient::mediaOk() { return prefs.voice_media && node().freq >= 902 && node().freq <= 928; }
+
+bool ChatClient::voiceAsk() {
+  radio_driver.backToMesh();
+  ContactInfo* c = contactByConv(voice_conv);
+  if (!c || c->out_path_len == OUT_PATH_UNKNOWN) return false;
+  uint8_t req[VM_REQ_MAX];
+  int len = vmRequest(req, the_mesh.self_id.pub_key);
+  mesh::Packet* pkt = the_mesh.createRawData(req, len);
+  if (!pkt) return false;
+  // while nothing has arrived, take turns: the sender may be a plain MeshCore device
+  bool media = mediaOk() && (voice_media ^ (vm_clip.got == 0 && voice_asks % 2 == 1));
+  uint32_t wait = vm_clip.env.copy && !voice_asks ? VOICE_COPY_WAIT : VOICE_MEDIA_WAIT;
+  radio_driver.listenAside(media ? wait : 0);
+  the_mesh.sendDirect(pkt, c->out_path, c->out_path_len);
+  voice_asks++;
+  voice_until = millis() + (media ? wait + 1500 : voiceQuiet());
+  return true;
+}
+
+const char* ChatClient::voiceFetch(const uint8_t conv[], const VoiceEnv& env) {
+  if (voiceOpen()) return "Still playing";
+  if (!vmFrameBytes(env.mode)) return "Unknown voice format";
+  if (env.total > VM_MAX_PACKETS) return "Voice message too long";
+  if (!voiceIsCurrent(conv, env)) {
+    vmStart(env, millis());
+    memcpy(voice_conv, conv, CONV_ID_LEN);
+    voice_rx = 0;
+  }
+  if (vmComplete()) return NULL;
+  ContactInfo* c = contactByConv(conv);
+  if (!c) return "Contact no longer exists";
+  if (c->out_path_len == OUT_PATH_UNKNOWN) return "No path yet: send a text first";
+  voice_asks = 0;
+  if (voice_rx && millis() - voice_rx < voiceQuiet()) voice_until = voice_rx + voiceQuiet();   // already coming in
+  else if (!voiceAsk()) return "Busy, try again";
+  voice_state = VOICE_WAIT;
+  return NULL;
+}
+
+void ChatClient::voiceServe(VoiceReq& r, bool by_dm) {
+  if (Serial) Serial.printf("voice: asked for packets %02x%s\n", r.mask, by_dm ? " by DM" : "");
+  if (voice_serve.mask && voice_serve.slot != r.slot) return;   // busy with another one: they ask again
+  r.mask |= voice_serve.mask;
+  voice_serve = r;
+  voice_serve_until = millis() + 60000;
+  if (by_dm) voice_serve_at = millis() + 2500;   // first the ACK and the path exchange
+}
+
+void ChatClient::voiceSend(ContactInfo& to, const uint8_t* bits, int bytes) {
+  uint32_t sid = esp_random();
+  int slot = vmOutAdd(sid, to.id.pub_key, bits, bytes);
+  if (voice_serve.slot == slot) voice_serve.mask = 0;   // that older message is gone
+  char text[32];
+  vmOutText(slot, text, sizeof(text));
+  sendDM(to, text);
+}
+
+// One audio packet at a time, spaced so that repeaters can pass each one on before the next
+void ChatClient::serveVoice() {
+  if (!voice_serve.mask || radio_driver.isAside() || (int32_t)(millis() - voice_serve_at) < 0) return;
+  ContactInfo* c = the_mesh.lookupContactByPubKey(vm_out[voice_serve.slot].to, 6);
+  if (!prefs.voice || !c || (int32_t)(millis() - voice_serve_until) > 0) { voice_serve.mask = 0; return; }
+  if (c->out_path_len == OUT_PATH_UNKNOWN) return;   // a request by DM brings a route within seconds
+  int i = 0;
+  while (!(voice_serve.mask >> i & 1)) i++;
+  voice_serve.mask &= ~(1 << i);
+  uint8_t data[6 + VM_OUT_CHUNK + 1];
+  int len = vmOutPacket(voice_serve, i, data);
+  if (!len) return;
+  mesh::Packet* pkt = the_mesh.createRawData(data, len);
+  if (!pkt) return;
+  the_mesh.sendDirect(pkt, c->out_path, c->out_path_len);
+  int hops = c->out_path_len & 63;
+  uint32_t air = radio_driver.getEstAirtimeFor(len + 2 + hops * ((c->out_path_len >> 6) + 1));
+  voice_serve_at = millis() + 200 + (hops == 0 ? air : hops == 1 ? air * 5 / 2 : air * 7 / 2);
+  if (!voice_serve.mask) msg_seq++;   // redraw: played
+}
+
+void ChatClient::onRawDataRecv(mesh::Packet* pkt) {
+  VoiceReq r;
+  if (prefs.voice && vmParseRequest(pkt->payload, pkt->payload_len, r)) {
+    voiceServe(r, false);
+    return;
+  }
+  if (voiceOpen() || !vmPacket(pkt->payload, pkt->payload_len)) return;   // playing: the clip is in use
+  voice_rx = millis();
+  voice_media = radio_driver.isAside();
+  voice_until = voice_rx + (voice_media ? VOICE_MEDIA_NEXT : voiceQuiet());
+  radio_driver.stayAside(VOICE_MEDIA_NEXT);
+  if (Serial) Serial.printf("voice: got %d/%d%s\n", vm_clip.got, vm_clip.env.total, voice_media ? " on MediaMesh" : "");
+  if (vmComplete()) radio_driver.backToMesh();
+  if (vmComplete() && voice_state == VOICE_WAIT) {
+    voice_state = VOICE_IDLE;
+    voiceClipPlay();
+  }
+}
+
+void ChatClient::checkVoice() {
+  radio_driver.long_preamble = mediaOk();
+  if (voice_state != VOICE_WAIT || (int32_t)(millis() - voice_until) < 0) return;
+  if (voice_asks >= VOICE_MAX_ASKS || !voiceAsk()) {
+    voice_state = VOICE_FAILED;
+    radio_driver.backToMesh();
+  }
 }
 
 void ChatClient::onChannelMessageRecv(mesh::Packet* pkt, ChannelDetails& channel, const char* text) {

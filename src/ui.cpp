@@ -2,6 +2,7 @@
 #include "target.h"
 #include "chat_client.h"
 #include "wardrive.h"
+#include "voice.h"
 #include "font_latin.h"
 
 const uint8_t BRIGHTNESS_LEVELS[4] = { 32, 80, 160, 255 };
@@ -313,6 +314,7 @@ static void wake() {
 // new-message sounds (SET Beep): 1 = short high (the original), 2 = rising chirp, 3 = falling ding. A second
 // tone queues behind the first on the same channel, so nothing waits here.
 void beepPlay(int kind) {
+  if (voiceOpen()) return;
   switch (kind % 4) {
     case 1: M5Cardputer.Speaker.tone(2800, 60); break;
     case 2: M5Cardputer.Speaker.tone(2000, 50, 0); M5Cardputer.Speaker.tone(3000, 70, 0, false); break;
@@ -355,12 +357,14 @@ static void batteryCheck() {
     char s[COLS + 1];
     snprintf(s, sizeof(s), level == 2 ? "Battery %d%%: charge now" : "Battery low: %d%%", batt_pct);
     toast(s);
-    if (prefs.beep % 4) M5Cardputer.Speaker.tone(1400, 150);
+    if (prefs.beep % 4 && !voiceOpen()) M5Cardputer.Speaker.tone(1400, 150);
     wake();
   }
 }
 
 void powerOffScreen(bool empty) {
+  voiceClipStop();
+  for (int i = 0; i < 200 && voiceOpen(); i++) { voiceLoop(false, false); delay(1); }
   M5Cardputer.Display.wakeup();
   M5Cardputer.Display.setBrightness(BRIGHTNESS_LEVELS[prefs.brightness]);
   M5Cardputer.Display.fillScreen(theme->bg);
@@ -428,6 +432,16 @@ bool uiLoop() {
     g0_down = 0;
   }
 
+  if (voiceClipOn() && voice.state == V_FAILED) toast("Audio failed (memory?)");
+  voiceLoop(disp != DISP_OFF && screenVoice(), M5Cardputer.Keyboard.isPressed());
+  static uint8_t seen_voice = VOICE_IDLE;
+  if (client.voiceState() != seen_voice) {
+    seen_voice = client.voiceState();
+    if (seen_voice == VOICE_FAILED) toast(vm_clip.got ? "Voice: some parts are missing" : "Voice: no answer from sender");
+    dirty = true;
+  }
+  if (voice.state == V_REC || voice.state == V_PLAY || seen_voice == VOICE_WAIT) wake();   // the screen stays on
+
   switch (client.loginResult()) {
     case LOGIN_OK:        toast("Logged in to the room"); break;
     case LOGIN_READ_ONLY: toast("Logged in (read only)"); break;
@@ -444,7 +458,9 @@ bool uiLoop() {
         ContactInfo* c = m->conv[0] == CONV_DM ? client.contactByConv(m->conv) : NULL;
         if (c) snprintf(name, sizeof(name), "%s: ", c->name); else name[0] = 0;
         char t2[COLS * 2];
-        snprintf(t2, sizeof(t2), "%s%s", name, m->text);
+        VoiceEnv env;
+        if (vmParse(m->text, env)) snprintf(t2, sizeof(t2), "%svoice message, %us", name, env.secs);
+        else snprintf(t2, sizeof(t2), "%s%s", name, m->text);
         toast(t2);
       }
       wake();

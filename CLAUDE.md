@@ -28,6 +28,9 @@ Bluetooth name (`MeshCore-<name>`) stay as they are.
   compiled unmodified from the pinned library via `build_src_filter` (don't copy or patch them). `the_mesh` must be
   exactly `MyMesh` (its code refers to `extern MyMesh the_mesh`), so the UI hooks in through `MeshEventListener`
   (`ChatClient`) and our radio wrapper subclass (`CardputerRadio`: every raw packet in/out, 16-symbol preamble).
+- Voice messages: `sh123/esp32_codec2` (LGPL-2.1, only modes 1200 and 1300 built). Audio packets hold exactly 156
+  bytes except the last (other apps drop them otherwise). `CardputerRadio` listens on MediaMesh's 911.150 MHz for a few
+  seconds after a voice request and never transmits there.
 - Phone app over BLE (`SerialBLEInterface` + `MultiSerialInterface`), wired as in companion_radio's `main.cpp`.
   BLE costs ~100 KB heap (~73 KB free after boot with 200 contacts / 40 channels).
 - SPIFFS: engine files `/identity`, `/prefs.json` (NodePrefs: name, radio, auto-add, BLE PIN; shared with the app),
@@ -46,6 +49,8 @@ src/chat_client.*    ChatClient : MeshEventListener — message log, DM retries,
 src/store.*          UI prefs, message log + lazy saves; reads pre-v0.3 contact/channel files to migrate
 src/ui.*             primitives (status/hint bars, rows, lists, input, toast), key reading, display power
 src/ui_screens.cpp   per-screen draw()/key() + dispatch
+src/voice.*          voice audio: microphone, speaker, Codec 2 (1200 bit/s; 1300 to play), its own task
+src/voice_msg.*      VE3 voice message format, received clip and sent ones; no hardware code
 src/wardrive.*       wardrive logger (test tab LOG page): repeaters heard + GPS -> CSV on the SD card
 ```
 
@@ -119,6 +124,7 @@ channels and messages; only an explicit erase or factory reset may lose them.
   change: either would wipe or orphan user data.
 - `/prefs` is a raw struct: only **append** fields at the end (shorter files keep defaults), never reorder, resize or
   reuse one. Never bump `PREFS_VERSION`: `prefsLoad()` resets everything on a mismatch.
+- `Prefs` has no padding left (`voice`, `voice_media` took the last two bytes): the next field makes the file longer.
 - `/quick` is 8 × 48 raw chars: frozen too (absent = defaults). `/rooms` is 16 × `RoomRec` (22 bytes): frozen.
 - `/msgs` is raw `Msg` records with no header: `Msg`'s layout is frozen. A new layout goes to a new file
   (`/msgs2`) read from `/msgs` once, as the pre-v0.3 migration does.

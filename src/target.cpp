@@ -12,6 +12,13 @@ CustomSX1262 radio = new Module(P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_B
 CardputerRadio radio_driver(radio, board);
 
 void CardputerRadio::setParams(float freq, float bw, uint8_t sf, uint8_t cr) {
+  m_freq = freq; m_bw = bw; m_sf = sf; m_cr = cr;
+  aside = false;
+  aside_ms = 0;
+  tune(freq, bw, sf, cr);
+}
+
+void CardputerRadio::tune(float freq, float bw, uint8_t sf, uint8_t cr) {
   CustomSX1262Wrapper::setParams(freq, bw, sf, cr);
   // MeshCore 1.16+ uses a 32-symbol preamble at SF<=8; repeaters on 1.15 and older use 16. Here the v1.15
   // companion firmware heard far more of the local mesh, so match the older length.
@@ -25,9 +32,39 @@ int CardputerRadio::recvRaw(uint8_t* bytes, int sz) {
 }
 
 bool CardputerRadio::startSendRaw(const uint8_t* bytes, int len) {
+  backToMesh();   // never transmit on the second frequency
+  if (long_preamble) { idle(); radio.setPreambleLength(32); }
   bool ok = CustomSX1262Wrapper::startSendRaw(bytes, len);
+  if (!ok && long_preamble) radio.setPreambleLength(16);
+  int at = 2 + (bytes[1] & 63) * ((bytes[1] >> 6) + 1);
+  asking = ok && aside_ms && (bytes[0] >> PH_TYPE_SHIFT & PH_TYPE_MASK) == PAYLOAD_TYPE_RAW_CUSTOM && at < len &&
+           bytes[at] == 0x72;
   if (ok) onRadioTx(bytes, len);
   return ok;
+}
+
+void CardputerRadio::onSendFinished() {
+  CustomSX1262Wrapper::onSendFinished();   // in standby now; the next recvRaw() starts receiving
+  if (long_preamble) radio.setPreambleLength(16);
+  if (!asking) return;
+  asking = false;
+  tune(MEDIA_FREQ, MEDIA_BW, MEDIA_SF, MEDIA_CR);
+  aside = true;
+  aside_end = millis() + aside_ms;
+  aside_ms = 0;
+}
+
+void CardputerRadio::backToMesh() {
+  if (!aside) return;
+  aside = false;
+  idle();
+  tune(m_freq, m_bw, m_sf, m_cr);
+}
+
+void CardputerRadio::loop() {
+  if (!aside) { CustomSX1262Wrapper::loop(); return; }   // (the noise floor is only for the mesh frequency)
+  int32_t over = millis() - aside_end;
+  if (over >= 500 || (over >= 0 && !isReceivingPacket())) backToMesh();   // let a packet finish
 }
 
 ESP32RTCClock fallback_clock;
@@ -42,7 +79,7 @@ void CardputerBoard::begin() {
 
   auto cfg = M5.config();
   cfg.internal_imu = false;
-  cfg.internal_mic = false;
+  cfg.internal_mic = true;    // only sets its pins; voice.cpp starts it
   M5Cardputer.begin(cfg, true);
 
   // Cap LoRa-1262: the antenna RF switch is powered from P0 of the PI4IOE5V6408 (0x43, internal I2C)

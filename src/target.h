@@ -18,8 +18,28 @@ public:
 
 // MeshCore's SX1262 wrapper, plus the 16-symbol preamble and hooks so the device UI sees every packet in and out
 // (the official companion engine only forwards raw packets to the phone app).
+//
+// It can also listen on a second frequency for a moment: devices with MediaMesh (MeshCore Open TAK, the WadaMesh fork)
+// hear a voice request on the mesh but send the audio there. We never transmit on it: sending anything tunes back first.
+#define MEDIA_FREQ 911.150f   // MediaMesh's defaults (US)
+#define MEDIA_BW   250.0f
+#define MEDIA_SF   7
+#define MEDIA_CR   5
 class CardputerRadio : public CustomSX1262Wrapper {
+  float m_freq = 0, m_bw = 0;
+  uint8_t m_sf = 0, m_cr = 0;
+  bool aside = false, asking = false;   // asking: the voice request is on air
+  uint32_t aside_ms = 0, aside_end = 0;
+  void tune(float freq, float bw, uint8_t sf, uint8_t cr);
 public:
+  bool long_preamble = false;   // send with 32 symbols: a MediaMesh device hops between both and misses shorter ones
+  void listenAside(uint32_t ms) { aside_ms = ms; }   // once the next voice request has been sent
+  void stayAside(uint32_t ms) { if (aside) aside_end = millis() + ms; }
+  void backToMesh();
+  bool isAside() const { return aside; }
+  void loop() override;
+  bool isReceiving() override { return aside || CustomSX1262Wrapper::isReceiving(); }   // holds back what we send
+  void onSendFinished() override;
   CardputerRadio(CustomSX1262& radio, mesh::MainBoard& board) : CustomSX1262Wrapper(radio, board) { }
   void setParams(float freq, float bw, uint8_t sf, uint8_t cr) override;
   int recvRaw(uint8_t* bytes, int sz) override;

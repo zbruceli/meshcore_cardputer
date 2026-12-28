@@ -30,6 +30,8 @@ struct Prefs {
   uint8_t theme;            // index into THEMES (colour scheme), 0 = amber
   uint8_t test_tab;         // 1 = show the 6 TST tab (packets, stats, RSSI)
   uint8_t gps;              // 1 = set the clock from the GPS
+  uint8_t voice;            // 1 = record and send voice messages (was padding, written as 0)
+  uint8_t voice_media;      // 1 = listen on MediaMesh's frequency while fetching a voice message (was padding too)
 };
 
 extern Prefs prefs;
