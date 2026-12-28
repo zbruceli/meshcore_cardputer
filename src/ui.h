@@ -10,10 +10,9 @@ extern const int NUM_THEMES;
 extern const Theme* theme;   // the current one, from prefs.theme (themeApply)
 void themeApply();
 
-#define C_BG      (theme->bg)
-#define C_FG      (theme->fg)      // amber #FF9500 in the default theme
-#define C_DIM     (theme->dim)
-#define C_ALERT   (theme->alert)   // errors, low battery
+// Canvas colours: indexes into its 4-bit palette, which themeApply() fills from the theme (16 KB instead of 65 KB).
+// Drawing straight to M5Cardputer.Display needs theme->bg etc. instead.
+constexpr uint16_t C_BG = 0, C_FG = 1, C_DIM = 2, C_ALERT = 3;   // C_ALERT: errors, low battery
 
 #define SCR_W     240
 #define ROW_H     16

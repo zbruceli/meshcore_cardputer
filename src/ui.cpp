@@ -21,7 +21,13 @@ const Theme THEMES[] = {   // name fits "Colours < ... >"; dim keeps ~3:1 contra
 const int NUM_THEMES = sizeof(THEMES) / sizeof(THEMES[0]);
 const Theme* theme = &THEMES[0];
 
-void themeApply() { theme = &THEMES[prefs.theme < NUM_THEMES ? prefs.theme : 0]; }
+void themeApply() {
+  theme = &THEMES[prefs.theme < NUM_THEMES ? prefs.theme : 0];
+  canvas.setPaletteColor(C_BG, theme->bg);   // no effect before uiBegin() creates the canvas
+  canvas.setPaletteColor(C_FG, theme->fg);
+  canvas.setPaletteColor(C_DIM, theme->dim);
+  canvas.setPaletteColor(C_ALERT, theme->alert);
+}
 
 static enum { DISP_ON, DISP_DIM, DISP_OFF } disp = DISP_ON;
 static uint32_t last_activity = 0, last_tick = 0, last_batt_read = 0;
@@ -357,11 +363,11 @@ static void batteryCheck() {
 void powerOffScreen(bool empty) {
   M5Cardputer.Display.wakeup();
   M5Cardputer.Display.setBrightness(BRIGHTNESS_LEVELS[prefs.brightness]);
-  M5Cardputer.Display.fillScreen(C_BG);
+  M5Cardputer.Display.fillScreen(theme->bg);
   M5Cardputer.Display.setFont(&FontLatin8x16);
-  M5Cardputer.Display.setTextColor(empty ? C_ALERT : C_FG, C_BG);
+  M5Cardputer.Display.setTextColor(empty ? theme->alert : theme->fg, theme->bg);
   M5Cardputer.Display.drawString(empty ? "Battery empty" : "Powering off", 8, 40);
-  M5Cardputer.Display.setTextColor(C_DIM, C_BG);
+  M5Cardputer.Display.setTextColor(theme->dim, theme->bg);
   M5Cardputer.Display.drawString(empty ? "Charge it, then press G0" : "Press G0 to turn on", 8, 64);
   M5Cardputer.Display.drawString("(or the power switch)", 8, 80);
   delay(2500);
@@ -372,19 +378,20 @@ void powerOffScreen(bool empty) {
 
 void uiSplash() {
   M5Cardputer.Display.setRotation(1);
-  M5Cardputer.Display.fillScreen(C_BG);
+  M5Cardputer.Display.fillScreen(theme->bg);
   M5Cardputer.Display.setFont(&FontLatin8x16);
-  M5Cardputer.Display.setTextColor(C_FG, C_BG);
+  M5Cardputer.Display.setTextColor(theme->fg, theme->bg);
   M5Cardputer.Display.drawString("Bruce's MeshCore v" FW_VERSION, 8, 48);   // short product name (CLAUDE.md)
-  M5Cardputer.Display.setTextColor(C_DIM, C_BG);
+  M5Cardputer.Display.setTextColor(theme->dim, theme->bg);
   M5Cardputer.Display.drawString("Starting... first boot can", 8, 72);
   M5Cardputer.Display.drawString("take up to a minute", 8, 88);
 }
 
 void uiBegin() {
   M5Cardputer.Display.setRotation(1);
-  canvas.setColorDepth(16);
+  canvas.setColorDepth(lgfx::palette_4bit);
   canvas.createSprite(SCR_W, 135);
+  themeApply();   // fill the new palette
   canvas.setFont(&FontLatin8x16);
   batt_pct = board.battPercent();
   seen_added = msg_added;
