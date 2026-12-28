@@ -47,6 +47,12 @@ and repeaters.
 
 ![Colour schemes](docs/screens/themes.png)
 
+**Help test voice messages:** short voice messages in direct chats (experimental, not encrypted) come as a separate
+[test build](https://github.com/zbruceli/meshcore_cardputer/releases/tag/test-voice-1) that shows `v0.6-voice1` at
+startup. It isn't in M5Burner or the web installer; flashing a normal release brings you back. Source and how to use
+it: [`voice-messages`](https://github.com/zbruceli/meshcore_cardputer/tree/voice-messages) branch. Please report
+results in [Issues](https://github.com/zbruceli/meshcore_cardputer/issues).
+
 ## Hardware
 
 [Cardputer-Adv](https://docs.m5stack.com/en/core/Cardputer-Adv) +
