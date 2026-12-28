@@ -73,10 +73,12 @@ bool vmPacket(const uint8_t* p, int len) {
 
 // The first request asks for everything. Later ones list what's missing, and repeat one number a varying number of
 // times: repeaters drop a packet identical to one they have seen.
-int vmRequest(uint8_t* out, const uint8_t* self_key) {
+// The route is for MediaMesh devices: the WadaMesh fork can't answer along a stored route with 2-byte hashes and drops
+// the request. MeshCore SAR drops requests that have one.
+int vmRequest(uint8_t* out, const uint8_t* self_key, const uint8_t* route, int hops) {
   VoiceClip& c = vm_clip;
   // no answer to three requests: maybe a Meck, which has the other byte order (and only sends 1200)
-  bool le = c.got ? c.le : c.asks % 4 == 3 && c.env.mode == VM_MODE_1200 && !c.env.copy;
+  bool le = c.got ? c.le : !route && c.asks % 4 == 3 && c.env.mode == VM_MODE_1200 && !c.env.copy;
   out[0] = 0x72;
   for (int i = 0; i < 4; i++) out[1 + i] = c.env.sid >> (le ? 8 * i : 24 - 8 * i);
   out[5] = 0x02;                              // we understand 0x57
@@ -91,7 +93,14 @@ int vmRequest(uint8_t* out, const uint8_t* self_key) {
   }
   out[12] = n;
   c.asks++;
-  return 13 + n;
+  int len = 13 + n;
+  if (route && hops <= VM_MAX_HOPS) {
+    out[5] |= 0x04;
+    out[len++] = hops;
+    memcpy(&out[len], route, hops);
+    len += hops;
+  }
+  return len;
 }
 
 int vmFrames() {

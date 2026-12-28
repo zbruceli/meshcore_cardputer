@@ -4,6 +4,7 @@
 //   raw request    0x72, session (4), flags, our key prefix (6), count, packet numbers
 //   raw audio      0x56, session (4), packet number, Codec 2 frames  (0x57: the same + 1 changing byte at the end)
 // The phone apps send the session big-endian, Meck little-endian. The audio is NOT encrypted, only the DM is.
+#include <stddef.h>
 #include <stdint.h>
 
 #define VM_MODE_1200    1       // what we send
@@ -11,7 +12,8 @@
 #define VM_FRAME_BYTES  6       // 40 ms at 1200
 #define VM_PKT_BYTES    156     // most audio in a packet (150, 154 or 156 are in use)
 #define VM_MAX_PACKETS  34      // 30 s, the longest MeshCore SAR records, at 1300
-#define VM_REQ_MAX      (13 + VM_MAX_PACKETS + 16)
+#define VM_MAX_HOPS     8       // longest return route a request can carry
+#define VM_REQ_MAX      (13 + VM_MAX_PACKETS + 16 + 1 + VM_MAX_HOPS)
 
 struct VoiceEnv {
   uint32_t sid;
@@ -37,7 +39,8 @@ inline bool vmPlayable(const VoiceEnv& e) { return vmFrameBytes(e.mode) && e.tot
 void vmStart(const VoiceEnv& env, uint8_t salt);        // forget the clip in memory and expect this one
 bool vmPacket(const uint8_t* p, int len);               // raw payload in; true = a new part of the clip
 inline bool vmComplete() { return vm_clip.env.total && vm_clip.got == vm_clip.env.total; }
-int  vmRequest(uint8_t* out, const uint8_t* self_key);  // builds the next request, returns its length
+// Builds the next request, returns its length. route = our path to the sender, 1 byte per hop (NULL: leave it out)
+int  vmRequest(uint8_t* out, const uint8_t* self_key, const uint8_t* route = NULL, int hops = 0);
 int  vmFrames();
 const uint8_t* vmFrame(int n);                          // Codec 2 frame n of a complete clip
 

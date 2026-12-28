@@ -382,12 +382,15 @@ bool ChatClient::voiceAsk() {
   radio_driver.backToMesh();
   ContactInfo* c = contactByConv(voice_conv);
   if (!c || c->out_path_len == OUT_PATH_UNKNOWN) return false;
+  // while nothing has arrived, two requests for each frequency: the sender may be a plain MeshCore device
+  bool media = mediaOk() && (voice_media ^ (vm_clip.got == 0 && voice_asks >= 2));
+  uint8_t route[MAX_PATH_SIZE];
+  int hops = c->out_path_len & 63;
+  for (int i = 0; i < hops; i++) route[i] = c->out_path[i * ((c->out_path_len >> 6) + 1)];   // first byte of each hash
   uint8_t req[VM_REQ_MAX];
-  int len = vmRequest(req, the_mesh.self_id.pub_key);
+  int len = vmRequest(req, the_mesh.self_id.pub_key, media ? route : NULL, hops);
   mesh::Packet* pkt = the_mesh.createRawData(req, len);
   if (!pkt) return false;
-  // while nothing has arrived, take turns: the sender may be a plain MeshCore device
-  bool media = mediaOk() && (voice_media ^ (vm_clip.got == 0 && voice_asks % 2 == 1));
   uint32_t wait = vm_clip.env.copy && !voice_asks ? VOICE_COPY_WAIT : VOICE_MEDIA_WAIT;
   radio_driver.listenAside(media ? wait : 0);
   the_mesh.sendDirect(pkt, c->out_path, c->out_path_len);
