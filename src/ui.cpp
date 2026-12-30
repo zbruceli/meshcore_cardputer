@@ -404,6 +404,7 @@ void uiBegin() {
   themeApply();   // fill the new palette
   canvas.setFont(&FontLatin8x16);
   batt_pct = board.battPercent();
+  if (prefs.beep % 4) M5Cardputer.Speaker.begin();   // else the first beep is lost while the codec powers up
   seen_added = msg_added;
   go(prefs.onboarded ? S_INBOX : S_REGION);
   if (!radio_ok) toast("RADIO FAIL: check LoRa Cap");
