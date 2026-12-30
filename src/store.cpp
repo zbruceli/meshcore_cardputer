@@ -270,6 +270,7 @@ void msgsDeleteConv(const uint8_t conv[]) {
   setMuted(conv, false);
   msg_seq++;
   msgsChanged();
+  storeFlush();   // now: switched off before the lazy save, a channel just left would come back as "?"
 }
 
 void msgsLoad() {
