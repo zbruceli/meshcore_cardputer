@@ -76,7 +76,7 @@ enum { F_NAME, F_CH_NAME, F_CH_KEY, F_FREQ, F_CLOCK, F_QUICK, F_SCOPE, F_ROOM };
 struct EditField { const char* title; const char* prompt; const char* help; uint8_t max_len; };
 static const EditField FIELDS[] = {
   { "SET Name",      "Your name on the mesh:",       "Others see this name.",    31 },
-  { "Add channel",   "#hashtag or private name:",    "#name: key from the name", 30 },
+  { "Add channel",   "#hashtag, private, or Public:", "#name: key from the name", 30 },
   { "Add channel",   "Secret key (base64 or hex):",  "16 or 32 byte key",        64 },
   { "SET Freq",      "Frequency in MHz:",            "868.000 to 923.000",       10 },
   { "SET Clock",     "Local date and time:",         "YYYY-MM-DD HH:MM",         16 },
@@ -137,6 +137,10 @@ static void keyEditEnter() {
         uint8_t secret[16];
         mesh::Utils::sha256(secret, sizeof(secret), (const uint8_t*)input, strlen(input));
         joinChannel(input, secret, sizeof(secret));
+      } else if (strcasecmp(input, "Public") == 0) {   // left before: its key is well known
+        static const uint8_t PUBLIC_KEY[16] = {   // PUBLIC_GROUP_PSK in the engine's MyMesh.cpp
+          0x8b, 0x33, 0x87, 0xe9, 0xc5, 0xcd, 0xea, 0x6a, 0xc9, 0xe5, 0xed, 0xba, 0xa1, 0x15, 0xcd, 0x72 };
+        joinChannel("Public", PUBLIC_KEY, sizeof(PUBLIC_KEY));
       } else {
         StrHelper::strncpy(new_channel, input, sizeof(new_channel));
         startEdit(F_CH_KEY, "", S_INBOX);
@@ -405,14 +409,12 @@ static void keyInbox(const Key& k) {
   } else if (x && nconvs) {
     const uint8_t* conv = convs[sel].conv;
     int idx = conv[0] == CONV_CHANNEL ? client.channelByConv(conv) : -1;
-    if (idx == 0) {
-      toast("Public can't be removed");
-    } else if (!armed) {
+    if (!armed) {
       armed = true;
     } else {
       armed = false;
-      if (idx > 0) client.leaveChannel(idx); else msgsDeleteConv(conv);
-      toast(idx > 0 ? "Left channel" : "Thread deleted");
+      if (idx >= 0) client.leaveChannel(idx); else msgsDeleteConv(conv);
+      toast(idx >= 0 ? "Left channel" : "Thread deleted");
     }
   }
 }
