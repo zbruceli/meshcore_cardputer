@@ -67,6 +67,13 @@ bool channelsLoad(BaseChatMesh& mesh);
 enum { CONV_CHANNEL = 1, CONV_DM = 2 };
 enum { ST_RECV = 0, ST_SENDING, ST_SENT, ST_ACKED, ST_FAILED };
 
+// ---- muted conversations (/muted: MUTE_COUNT x CONV_ID_LEN raw bytes, frozen layout; conv[0] = 0 = free) ----
+
+#define MUTE_COUNT    64      // as many as the inbox can list
+void mutesLoad();
+bool isMuted(const uint8_t conv[]);
+bool setMuted(const uint8_t conv[], bool on);   // false = list full
+
 struct Msg {
   uint32_t ts;          // our clock, for display
   uint32_t sender_ts;   // timestamp in the packet (kept across DM retries)
@@ -85,7 +92,7 @@ extern uint32_t msg_added;  // bumps on every new message (UI notifies)
 int  msgCount();
 Msg* msgAt(int i);          // 0 = oldest
 Msg* msgAdd();              // evicts when full
-void msgsDeleteConv(const uint8_t conv[]);
+void msgsDeleteConv(const uint8_t conv[]);   // also unmutes it
 void msgsChanged();         // schedule a lazy save
 void msgsLoad();
 

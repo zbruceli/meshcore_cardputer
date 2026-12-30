@@ -383,9 +383,9 @@ static void drawInbox() {
     else if (c.last_ts) fmtAge(right, c.last_ts);
     else right[0] = 0;
     if (armed && top + r == sel) drawRow(r, true, "X again to delete", NULL, C_ALERT);
-    else drawRow(r, top + r == sel, name, right);
+    else drawRow(r, top + r == sel, name, right, isMuted(c.conv) ? C_DIM : C_FG);
   }
-  drawHints("ENT open  A add chan  X del");
+  drawHints(nconvs && isMuted(convs[sel].conv) ? "ENT open A add M unmute X del" : "ENT open A add M mute X del");
 }
 
 static void keyInbox(const Key& k) {
@@ -399,6 +399,9 @@ static void keyInbox(const Key& k) {
     if (ContactInfo* c = roomByConv(cur_conv)) client.refreshRoom(*c);
   } else if (k.code == K_CHAR && (k.ch == 'a' || k.ch == 'A')) {
     startEdit(F_CH_NAME, "#", S_INBOX);
+  } else if (k.code == K_CHAR && (k.ch == 'm' || k.ch == 'M') && nconvs) {
+    bool on = !isMuted(convs[sel].conv);
+    toast(!setMuted(convs[sel].conv, on) ? "Mute list full" : on ? "Muted: @mentions still alert" : "Unmuted");
   } else if (x && nconvs) {
     const uint8_t* conv = convs[sel].conv;
     int idx = conv[0] == CONV_CHANNEL ? client.channelByConv(conv) : -1;

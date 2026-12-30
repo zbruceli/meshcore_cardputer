@@ -50,7 +50,10 @@ void drawStatus(const char* title) {
   canvas.drawString(t, 2, 0);
 
   int unread = 0;
-  for (int i = 0; i < msgCount(); i++) unread += msgAt(i)->unread;
+  for (int i = 0; i < msgCount(); i++) {
+    Msg* m = msgAt(i);
+    if (m->unread && !isMuted(m->conv)) unread++;
+  }
   if (unread) {
     char u[6];
     snprintf(u, sizeof(u), "*%d", unread > 99 ? 99 : unread);
@@ -320,6 +323,13 @@ void beepPlay(int kind) {
   }
 }
 
+static bool alerts(const Msg* m) {   // muted conversations stay quiet, unless someone mentions us
+  if (!isMuted(m->conv)) return true;
+  char at[40];
+  snprintf(at, sizeof(at), "@[%s]", client.node().node_name);
+  return strstr(m->text, at) != NULL;
+}
+
 void applyBrightness() {
   disp = DISP_DIM;   // force a re-apply
   setDisplay(DISP_ON);
@@ -437,7 +447,7 @@ bool uiLoop() {
   if (msg_added != seen_added) {
     seen_added = msg_added;
     Msg* m = msgAt(msgCount() - 1);
-    if (!m->out) {
+    if (!m->out && alerts(m)) {
       beepPlay(prefs.beep);
       if (!screenShowsConv(m->conv)) {
         char name[32];

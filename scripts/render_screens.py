@@ -148,7 +148,7 @@ s.status("1 MSG", unread=3, gps="fix")
 for r, (name, right) in enumerate([("#bayarea", "*2"), ("@Alice", "*1"), ("Public", "4m"), ("@Bob", "1h"),
                                    ("#hiking", "3h"), ("#test", "1d")]):
     s.row(r, name, right, sel=(r == 0))
-s.hints("ENT open  A add chan  X del")
+s.hints("ENT open A add M mute X del")
 s.save("msg_inbox")
 
 def chat():   # channel chat

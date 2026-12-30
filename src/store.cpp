@@ -161,6 +161,32 @@ void roomForget(const uint8_t key[]) {
   roomsWrite();
 }
 
+// ---- muted conversations ----
+
+static uint8_t mutes[MUTE_COUNT][CONV_ID_LEN];
+
+static int muteFind(const uint8_t conv[]) {
+  for (int i = 0; i < MUTE_COUNT; i++) if (memcmp(mutes[i], conv, CONV_ID_LEN) == 0) return i;
+  return -1;
+}
+
+void mutesLoad() {
+  recoverFile("/muted");
+  if (!readFile("/muted", mutes, sizeof(mutes))) memset(mutes, 0, sizeof(mutes));
+}
+
+bool isMuted(const uint8_t conv[]) { return muteFind(conv) >= 0; }
+
+bool setMuted(const uint8_t conv[], bool on) {
+  static const uint8_t FREE[CONV_ID_LEN] = {};
+  int i = muteFind(conv);
+  if ((i >= 0) == on) return true;
+  if (on && (i = muteFind(FREE)) < 0) return false;
+  memcpy(mutes[i], on ? conv : FREE, CONV_ID_LEN);
+  if (!writeFile("/muted", mutes, sizeof(mutes))) Serial.println("mutes save failed");
+  return true;
+}
+
 // ---- contacts ----
 
 struct ContactRec {   // on-flash form of ContactInfo (minus the cached shared secret)
@@ -241,6 +267,7 @@ void msgsDeleteConv(const uint8_t conv[]) {
   for (int i = msg_count - 1; i >= 0; i--) {
     if (memcmp(msgs[i].conv, conv, CONV_ID_LEN) == 0) msgRemove(i);
   }
+  setMuted(conv, false);
   msg_seq++;
   msgsChanged();
 }

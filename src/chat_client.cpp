@@ -563,6 +563,9 @@ int ChatClient::joinChannel(const char* name, const uint8_t* secret, int secret_
   StrHelper::strncpy(ch.name, name, sizeof(ch.name));
   the_mesh.setChannel(free_idx, ch);
   store.saveChannels(&the_mesh);
+  uint8_t conv[CONV_ID_LEN];
+  convOfChannel(conv, ch.channel);
+  setMuted(conv, false);   // may be left from before, if the channel was removed in the app
   return free_idx;
 }
 
