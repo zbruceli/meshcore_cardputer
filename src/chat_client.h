@@ -19,7 +19,7 @@
 #define MAX_DISCOVERED    16
 #define DISCOVER_MILLIS   60000
 enum { CLOCK_NONE, CLOCK_MESH, CLOCK_MANUAL, CLOCK_GPS, CLOCK_APP };
-#define CLOCK_SANE_MIN    1767225600   // 1 Jan 2026: older times come from an unset clock
+#define CLOCK_SANE_MIN    1796083200   // 1 Dec 2026: older times come from an unset clock (MeshCore starts at 1 Mar 2026)
 
 #define MAX_SENT_ACKS     16   // expected ACKs of recent DM attempts (each attempt has its own)
 struct SentAck { uint32_t ack, sender_ts; uint8_t conv[CONV_ID_LEN]; };
@@ -47,6 +47,7 @@ struct RadioStats { uint32_t rx, rx_err, tx, rx_flood, rx_direct, tx_flood, tx_d
 enum { LOGIN_IDLE, LOGIN_WAIT, LOGIN_OK, LOGIN_READ_ONLY, LOGIN_FAILED };
 #define ROOM_MAX_POST     150       // simple_room_server cuts longer posts
 #define ROOM_FRESH_MILLIS 1800000   // opening a room logs in again if it has been quiet for this long
+#define ROOM_SYNC_MILLIS  10000     // after a start: pause before, and between, the logins to the saved rooms
 
 struct Discovered { uint8_t pub_key[PUB_KEY_SIZE]; int8_t snr_in4, snr_out4; uint32_t at; };   // SNR x4
 
@@ -115,8 +116,13 @@ class ChatClient : public MeshEventListener {
   int login_state = LOGIN_IDLE;
   int login_tries = 0;
   uint32_t login_until = 0;
+  bool login_quiet = false;          // started by syncRooms(): no toast
+  int sync_next = 0;                 // next saved room to log in to, and when
+  uint32_t sync_at = ROOM_SYNC_MILLIS;
   uint8_t fresh_room[6];             // the room heard from last, and when
   uint32_t fresh_at = 0;
+  bool roomFresh(const ContactInfo& room);
+  void syncRooms();
   void sendLoginAttempt();
   void checkLogin();
   uint32_t postAuthor(const mesh::Packet& pkt, const ContactInfo& room);
@@ -203,6 +209,7 @@ public:
   ContactInfo* contactByConv(const uint8_t conv[]) { return the_mesh.lookupContactByPubKey(&conv[1], CONV_ID_LEN - 1); }
   int channelByConv(const uint8_t conv[]);
   const uint8_t* selfPubKey() const { return the_mesh.self_id.pub_key; }
+  bool clockValid() { return now() > CLOCK_SANE_MIN; }   // also true after a restart that kept the time
   uint32_t now() { return the_mesh.getRTCClock()->getCurrentTime(); }
 };
 

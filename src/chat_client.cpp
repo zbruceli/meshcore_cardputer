@@ -253,6 +253,7 @@ void ChatClient::logStatus() {
 void ChatClient::loop() {
   checkDMRetries();
   checkLogin();
+  syncRooms();
   testTick();
   if (air_min_count == 0 || millis() - air_min_at >= 60000) {   // TX airtime once a minute, for the last hour
     air_min_at = millis();
@@ -482,15 +483,35 @@ void ChatClient::loginRoom(const ContactInfo& room, const char* pass) {
   memcpy(login_key, room.id.pub_key, PUB_KEY_SIZE);
   StrHelper::strncpy(login_pass, pass, sizeof(login_pass));
   login_tries = 0;
+  login_quiet = false;
   sendLoginAttempt();
 }
 
 void ChatClient::refreshRoom(const ContactInfo& room) {
   const char* pass = roomPass(room.id.pub_key);
-  if (!pass || login_state == LOGIN_WAIT) return;
-  if (fresh_at && millis() - fresh_at < ROOM_FRESH_MILLIS &&
-      memcmp(fresh_room, room.id.pub_key, sizeof(fresh_room)) == 0) return;
+  if (!pass || !clockValid() || roomFresh(room)) return;   // no clock yet: syncRooms() logs in once it's set
+  if (login_state == LOGIN_WAIT && (!login_quiet || memcmp(login_key, room.id.pub_key, PUB_KEY_SIZE) == 0)) {
+    login_quiet = false;
+    return;
+  }
   loginRoom(room, pass);
+}
+
+bool ChatClient::roomFresh(const ContactInfo& room) {
+  return fresh_at && millis() - fresh_at < ROOM_FRESH_MILLIS &&
+         memcmp(fresh_room, room.id.pub_key, sizeof(fresh_room)) == 0;
+}
+
+// After a start, log in to each saved room once, so the posts we missed arrive without opening it. Not before the
+// clock is set: a room silently ignores a login that isn't newer than our last one.
+void ChatClient::syncRooms() {
+  if (sync_next >= ROOM_COUNT || login_state != LOGIN_IDLE || !clockValid() || (int32_t)(millis() - sync_at) < 0) return;
+  const RoomRec& r = roomAt(sync_next++);
+  ContactInfo* room = the_mesh.lookupContactByPubKey(r.key, sizeof(r.key));
+  if (!room || room->type != ADV_TYPE_ROOM || roomFresh(*room)) return;
+  loginRoom(*room, r.pass);
+  login_quiet = true;
+  sync_at = millis() + ROOM_SYNC_MILLIS;
 }
 
 void ChatClient::sendLoginAttempt() {
@@ -519,6 +540,18 @@ void ChatClient::checkLogin() {
 bool ChatClient::onUnhandledResponse(const ContactInfo& from, uint32_t tag, const uint8_t* data, uint8_t len) {
   if (login_state != LOGIN_WAIT || len < 4 || data[0] != RESP_SERVER_LOGIN_OK ||
       memcmp(from.id.pub_key, login_key, PUB_KEY_SIZE) != 0) return false;
+  // A room that lost its clock (power cut) dates new posts before the last one we have, and never sends them:
+  // ask for everything it holds. onMessageRecv() drops the ones we already have.
+  ContactInfo* room = the_mesh.lookupContactByPubKey(login_key, PUB_KEY_SIZE);
+  if (room && tag < room->sync_since) {
+    if (Serial) Serial.printf("room clock %u is behind our last post %u: full sync\n", (unsigned)tag,
+                              (unsigned)room->sync_since);
+    room->sync_since = 0;
+    saveContacts();
+    login_tries = 0;
+    sendLoginAttempt();
+    return true;
+  }
   login_state = (data[3] & 3) >= 2 ? LOGIN_OK : LOGIN_READ_ONLY;   // ClientACL.h: 2 = read/write, 3 = admin
   memcpy(fresh_room, login_key, sizeof(fresh_room));
   fresh_at = millis();
@@ -531,7 +564,7 @@ int ChatClient::loginResult() {
   if (login_state <= LOGIN_WAIT) return LOGIN_IDLE;
   int r = login_state;
   login_state = LOGIN_IDLE;
-  return r;
+  return login_quiet ? LOGIN_IDLE : r;
 }
 
 // A post carries its author's public key prefix, which the engine passes to the app but not to us:

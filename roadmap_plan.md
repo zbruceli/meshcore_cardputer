@@ -33,6 +33,9 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
   W12 room server and a T-Beam 1W in direct range; rooms behind repeaters still to see), private key
   import/export from the app (#10, same key exported and imported back).
 - **Next release 🟡:** mute a channel, room or DM (#16); Public can be left and rejoined. Tested on the device.
+  Room servers (#17): saved rooms are logged in to once after a start, when the clock is set, so missed posts arrive by
+  themselves; a room whose clock went back is asked for all its posts. Checked with the W12 room and a T-Deck Plus;
+  a login held back until the clock is set still to see in the log.
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
 ✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck

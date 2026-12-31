@@ -52,6 +52,7 @@ void quickSave();             // packs, then saves
 #define ROOM_PASS_LEN  16     // MeshCore's limit of 15 + the terminating 0
 struct RoomRec { uint8_t key[6]; char pass[ROOM_PASS_LEN]; };   // key = public key prefix
 void roomsLoad();
+const RoomRec& roomAt(int i);
 const char* roomPass(const uint8_t key[]);                   // NULL = never logged in ("" is a valid password)
 void roomSave(const uint8_t key[], const char* pass);        // when full, forgets the oldest
 void roomForget(const uint8_t key[]);

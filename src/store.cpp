@@ -136,6 +136,8 @@ void roomsLoad() {
   for (int i = 0; i < ROOM_COUNT; i++) rooms[i].pass[ROOM_PASS_LEN - 1] = 0;
 }
 
+const RoomRec& roomAt(int i) { return rooms[i]; }
+
 const char* roomPass(const uint8_t key[]) {
   int i = roomFind(key);
   return i < 0 ? NULL : rooms[i].pass;
