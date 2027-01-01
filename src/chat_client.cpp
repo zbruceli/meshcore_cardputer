@@ -489,7 +489,7 @@ void ChatClient::loginRoom(const ContactInfo& room, const char* pass) {
 
 void ChatClient::refreshRoom(const ContactInfo& room) {
   const char* pass = roomPass(room.id.pub_key);
-  if (!pass || !clockValid() || roomFresh(room)) return;   // no clock yet: syncRooms() logs in once it's set
+  if (!pass || roomFresh(room)) return;
   if (login_state == LOGIN_WAIT && (!login_quiet || memcmp(login_key, room.id.pub_key, PUB_KEY_SIZE) == 0)) {
     login_quiet = false;
     return;
@@ -503,9 +503,10 @@ bool ChatClient::roomFresh(const ContactInfo& room) {
 }
 
 // After a start, log in to each saved room once, so the posts we missed arrive without opening it. Not before the
-// clock is set: a room silently ignores a login that isn't newer than our last one.
+// clock is really set: the engine starts it at the last time a contact was heard, and a room silently ignores a login
+// that isn't newer than our last one.
 void ChatClient::syncRooms() {
-  if (sync_next >= ROOM_COUNT || login_state != LOGIN_IDLE || !clockValid() || (int32_t)(millis() - sync_at) < 0) return;
+  if (sync_next >= ROOM_COUNT || login_state != LOGIN_IDLE || !clockSynced() || (int32_t)(millis() - sync_at) < 0) return;
   const RoomRec& r = roomAt(sync_next++);
   ContactInfo* room = the_mesh.lookupContactByPubKey(r.key, sizeof(r.key));
   if (!room || room->type != ADV_TYPE_ROOM || roomFresh(*room)) return;

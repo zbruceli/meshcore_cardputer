@@ -49,11 +49,6 @@ static ContactInfo* roomByConv(const uint8_t conv[]) {   // NULL if it's a chann
   return c && c->type == ADV_TYPE_ROOM ? c : NULL;
 }
 
-static void enterRoom(const ContactInfo& c) {   // fetch the posts we missed
-  client.refreshRoom(c);
-  if (!client.clockValid()) toast("Login waits for the clock");
-}
-
 // channels show their own name ("Public", "#hashtag", private name), DMs "@name"
 static void convName(char* dest, int sz, const uint8_t conv[]) {
   if (conv[0] == CONV_CHANNEL) {
@@ -405,7 +400,7 @@ static void keyInbox(const Key& k) {
 
   if (k.code == K_ENTER && nconvs) {
     openChat(convs[sel].conv, S_INBOX);
-    if (ContactInfo* c = roomByConv(cur_conv)) enterRoom(*c);
+    if (ContactInfo* c = roomByConv(cur_conv)) client.refreshRoom(*c);
   } else if (k.code == K_CHAR && (k.ch == 'a' || k.ch == 'A')) {
     startEdit(F_CH_NAME, "#", S_INBOX);
   } else if (k.code == K_CHAR && (k.ch == 'm' || k.ch == 'M') && nconvs) {
@@ -928,7 +923,7 @@ static void keyContact(const Key& k) {
   } else if (c->type == ADV_TYPE_ROOM && (k.code == K_ENTER || ch == 'P')) {   // first time, or P: ask the password
     if (ch == 'P' || !roomPass(c->id.pub_key)) { startEdit(F_ROOM, "", S_CONTACT); return; }
     openChat(cur_conv, S_CONTACT);
-    enterRoom(*c);
+    client.refreshRoom(*c);
   } else if (ch == 'F') {
     c->flags ^= 1;
     if (client.node().telemetry_mode_base == TELEM_MODE_ALLOW_FLAGS) client.telemetryFavsSync();

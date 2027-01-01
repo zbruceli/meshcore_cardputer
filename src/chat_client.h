@@ -209,7 +209,6 @@ public:
   ContactInfo* contactByConv(const uint8_t conv[]) { return the_mesh.lookupContactByPubKey(&conv[1], CONV_ID_LEN - 1); }
   int channelByConv(const uint8_t conv[]);
   const uint8_t* selfPubKey() const { return the_mesh.self_id.pub_key; }
-  bool clockValid() { return now() > CLOCK_SANE_MIN; }   // also true after a restart that kept the time
   uint32_t now() { return the_mesh.getRTCClock()->getCurrentTime(); }
 };
 

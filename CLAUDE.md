@@ -62,6 +62,8 @@ src/wardrive.*       wardrive logger (test tab LOG page): repeaters heard + GPS 
   serial command, keeps settings, fix in ~4 s with a good sky view (20–40 s by a window). Runs only in sessions
   (GGA + RMC) for the clock (6 h), location mode (10 min) or a "my location" request, standby otherwise; its
   wake-up banner starts the next session (`gpsLoop()` in main.cpp). `prefs.gps` = off / clock / location.
+- No battery-backed clock. At every start (also after G0 power off) the engine sets the clock to the last time a
+  contact was heard, so only trust it once `clockSynced()` (GPS, mesh, app); rooms ignore logins that aren't newer.
 - SD card shares the LoRa SPI bus (CS 12, kept high). Mounted (`SD`, FAT32 only, exFAT is off in the framework)
   only while the wardrive logger runs: ~11 KB heap. Don't drive G46 (not a Cap power enable, per newer ports).
 - GPS awake = LoRa noise floor +4 dB across 902–928 MHz (the receiver itself, not its UART), plus a 6.5 MHz comb
