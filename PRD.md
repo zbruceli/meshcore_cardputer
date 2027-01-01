@@ -46,17 +46,17 @@ repeaters hear them · two friends DMing with delivery confirmation · phone-app
   in adverts, time zone, clock, factory reset.
 - **GPS:** off / clock / location. Runs only in short sessions (GGA + RMC), standby otherwise: clock = two agreeing
   fixes, every 6 h; location = 3 agreeing fixes with HDOP ≤ 2 (or the best after 20 s), every 10 min, used as the
-  node's location (adverts only if shared; saved after a ~50 m move). "My location" from a chat or SET gets a fresh
+  node's location (adverts only if shared; saved after a ~50 m move). "My location" from a chat or Settings gets a fresh
   fix in any mode. No fix: give up after 90–180 s, retry in 30 min. Contacts with a location show distance/direction,
-  and on a map (3 RPT > `M`): around us, north up, zoom 500 m–200 km, no map tiles.
+  and on a map (3 Repeaters > `M`): around us, north up, zoom 500 m–200 km, no map tiles.
   The phone app's GPS switch (custom var `gps`) maps to it: off = off, on = clock or location (location from off).
 - **Clock:** no RTC chip: GPS → phone app → two agreeing mesh senders → manual. `--:--` until set.
 - **Phone app:** the official MeshCore app pairs as with any companion radio (`MeshCore-<name>`, 6-digit PIN,
   random each boot unless set from the app); shares contacts, channels and node settings. Messages sent from one
   side don't appear in the other's history; incoming ones show on both.
 - **UI:** four-colour schemes (default amber `#FF9500` / dim `#7A4800` on black; also green, VFD, red, blue LCD,
-  LCD, paper), alert colour only for errors, 8×16 font, 16 px status bar · 6 rows · 16 px hint bar; tabs `1 MSG`
-  `2 CON` `3 RPT` `4 RAD` `5 SET` (`6 TST` optional); typing in a chat goes straight to the compose line.
+  LCD, paper), alert colour only for errors, 8×16 font, 16 px status bar · 6 rows · 16 px hint bar; tabs `1 Messages`
+  `2 Contacts` `3 Repeaters` `4 Radio` `5 Settings` (`6 TST` optional); typing in a chat goes straight to the compose line.
 - **Power:** dim at half the screen timeout, off at the timeout (default 30 s), CPU 80 MHz while off. G0 held 3 s
   powers off (deep sleep; G0 turns it on, the clock survives; a short wake every 6 h keeps the GPS asleep).
   Battery: warnings at 10 % and 5 %, power off after 30 s under 3.30 V (readings under 2.5 V = no battery, ignored).

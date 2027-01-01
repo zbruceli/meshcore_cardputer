@@ -37,6 +37,7 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
   themselves; a room whose clock went back is asked for all its posts. Checked with the W12 room and a T-Deck Plus,
   and by comparing builds: a login with the engine's startup clock is ignored, one after the GPS set it gets in.
   Upgrade from v0.6.2 (the web installer's four parts): all data files byte-identical; fresh-erase install not rerun.
+- **Next release:** full menu names in the status bar (#19).
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
 ✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck

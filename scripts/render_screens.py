@@ -143,8 +143,8 @@ for r, (t, f) in enumerate(ps[usa - 3: usa + 3]):
 s.hints("Pick your region   ENT ok")
 s.save("setup_region")
 
-s = Screen()   # 1 MSG inbox
-s.status("1 MSG", unread=3, gps="fix")
+s = Screen()   # 1 Messages inbox
+s.status("1 Messages", unread=3, gps="fix")
 for r, (name, right) in enumerate([("#bayarea", "*2"), ("@Alice", "*1"), ("Public", "4m"), ("@Bob", "1h"),
                                    ("#hiking", "3h"), ("#test", "1d")]):
     s.row(r, name, right, sel=(r == 0))
@@ -185,7 +185,7 @@ for r, t in enumerate(["3 No", "4 Thanks!", "5 On my way", "6 Running late", "7 
 s.hints("ENT use   0-8 pick   ` back")
 s.save("quick")
 
-s = Screen()   # SET > Quick replies
+s = Screen()   # Settings > Quick replies
 s.status("SET Replies")
 for r, t in enumerate(["1 Thanks!", "2 On my way", "3 Running late", "4 Where are you?", "5 At the trailhead",
                        "6 All good here"]):
@@ -193,8 +193,8 @@ for r, t in enumerate(["1 Thanks!", "2 On my way", "3 Running late", "4 Where ar
 s.hints("ENT edit  Del x2 remove ` back")
 s.save("quick_set")
 
-s = Screen()   # 2 CON contacts
-s.status("2 CON")
+s = Screen()   # 2 Contacts contacts
+s.status("2 Contacts")
 for r, (name, right, color) in enumerate([("*Alice", "D  now", FG), ("Kai", "3   6m", FG),
                                           ("Bob", "2   1h", FG), ("[R]Bay Lounge", "1   2h", FG),
                                           ("+Dana", "?   3h", DIM), ("Eve", "?   1d", FG)]):
@@ -210,8 +210,8 @@ for r, (k, v) in enumerate([("Name", "Alice"), ("Type", "Chat *fav"), ("ID", "a3
 s.hints("ENT msg F fav R rst S shr Xdel")
 s.save("contact")
 
-s = Screen()   # 3 RPT with a discovery running
-s.status("3 RPT")
+s = Screen()   # 3 Repeaters with a discovery running
+s.status("3 Repeaters")
 for r, (name, right, color) in enumerate([("Hilltop", "+6/+4", FG), ("Ridge-2", "+1/-2", FG),
                                           ("+3fa2c1d0", "-5/-7", DIM), ("Downtown", "-4dB  12m", FG),
                                           ("Bay Bridge", "-9dB   1h", FG), ("Twin Peaks", "3   2h", FG)]):
@@ -219,8 +219,8 @@ for r, (name, right, color) in enumerate([("Hilltop", "+6/+4", FG), ("Ridge-2", 
 s.hints("Listening 42s: 3 replies")
 s.save("repeaters")
 
-s = Screen()   # 4 RAD
-s.status("4 RAD")
+s = Screen()   # 4 Radio
+s.status("4 Radio")
 s.seven("910.525", W - 26, BODY_Y, FG)
 s.text("MHz", W - 24, BODY_Y + 32, DIM)
 s.row(3, "SF7 BW62.5 CR5 22dBm")
@@ -229,8 +229,8 @@ s.row(5, "RX1203 TX87  AIR0.4% 4.05V")
 s.hints("ENT advert  Z zero-hop adv")
 s.save("radio")
 
-s = Screen()   # 5 SET, Bluetooth rows
-s.status("5 SET")
+s = Screen()   # 5 Settings, Bluetooth rows
+s.status("5 Settings")
 for r, (k, v) in enumerate([("Overwrite old", "< on >"), ("Bluetooth", "< on >"), ("App PIN", "482913"),
                             ("Brightness", "< 3/4 >"), ("Colours", "< Amber >"), ("Screen off", "< 30s >")]):
     s.row(r, k, v, sel=(r == 2))
@@ -303,7 +303,7 @@ s.row(5, "Ping 42s ago: 2 rpt", color=DIM)
 s.hints("` stop   D ping   , / page")
 s.save("test_log")
 
-s = Screen()   # 3 RPT > M: radar of contacts with a location (north up, us in the middle)
+s = Screen()   # 3 Repeaters > M: radar of contacts with a location (north up, us in the middle)
 s.status("MAP", gps="fix")
 s.row(0, "Hilltop", "4.2km NE")
 top, bot = BODY_Y + ROW_H, HINT_Y - 2

@@ -10,17 +10,17 @@ and repeaters.
 | | |
 |---|---|
 | ![Inbox](docs/screens/msg_inbox.png) | ![Channel chat](docs/screens/chat.png) |
-| **1 MSG** inbox: channels and DMs, newest first | Channel chat: `[heard 3]` = 3 repeaters re-sent it |
+| **1 Messages**: channels and DMs, newest first | Channel chat: `[heard 3]` = 3 repeaters re-sent it |
 | ![Direct message](docs/screens/dm.png) | ![Quick replies](docs/screens/quick.png) |
 | DM: `[ok]` delivered, `[..]` waiting | Quick replies: `Enter` on an empty line |
 | ![Contacts](docs/screens/contacts.png) | ![Contact](docs/screens/contact.png) |
-| **2 CON** contacts: favourites, then by activity | Contact details: path, distance and direction |
+| **2 Contacts**: favourites, then by activity | Contact details: path, distance and direction |
 | ![Repeaters](docs/screens/repeaters.png) | ![Map](docs/screens/radar.png) |
-| **3 RPT** repeaters: discovery replies, SNR in/out | **3 RPT** > `M`: contacts with a location around you |
+| **3 Repeaters**: discovery replies, SNR in/out | **3 Repeaters** > `M`: contacts with a location around you |
 | ![Radio](docs/screens/radio.png) | ![Settings](docs/screens/settings.png) |
-| **4 RAD** radio: frequency, signal, packet counts | **5 SET** settings, incl. Bluetooth and app PIN |
+| **4 Radio**: frequency, signal, packet counts | **5 Settings**, incl. Bluetooth and app PIN |
 | ![Setup](docs/screens/setup_region.png) | ![Edit quick replies](docs/screens/quick_set.png) |
-| First-boot setup: pick your region | SET > **Quick replies** |
+| First-boot setup: pick your region | Settings > **Quick replies** |
 | ![Test: packets](docs/screens/test_packets.png) | ![Test: stats](docs/screens/test_stats.png) |
 | **6 TST** (optional): live packet log | **6 TST**: counters, CRC errors, airtime |
 | ![Test: RSSI](docs/screens/test_rssi.png) | ![Test: run](docs/screens/test_run.png) |
@@ -75,7 +75,7 @@ plugging in USB, release after 2–3 s; after flashing, switch it off and on.
 
 **Updating** keeps your identity, contacts, channels, messages and settings (unless you erase). The web installer
 also keeps the phone pairing. After an update with M5Burner or esptool, pair the phone app again: forget
-`MeshCore-<name>` in the phone's Bluetooth settings, then connect with the PIN from 5 SET.
+`MeshCore-<name>` in the phone's Bluetooth settings, then connect with the PIN from 5 Settings.
 
 ## Using it
 
@@ -96,27 +96,27 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
   after 3 tries; channel messages show `[heard N]` when repeaters re-send them.
 - **Quick replies:** `Enter` on an empty line lists them; `1`–`8` (or `;` `.` and `Enter`) puts one in the
   compose line, `Enter` sends it. `0` **My location** adds a `geo:` link with your GPS position (it waits for a
-  fix if the last one is old; `` ` `` cancels). Edit them in SET > **Quick replies** (`Enter` edit or add, `Del`
+  fix if the last one is old; `` ` `` cancels). Edit them in Settings > **Quick replies** (`Enter` edit or add, `Del`
   twice remove).
-- **1 MSG:** `Enter` opens. `A` adds a channel (`#name`, or a name then its key), `X` twice leaves or deletes.
-- **2 CON:** type to filter, `` ` `` clears. In a contact: `Enter` message, `F` favourite, `R` reset path, `S`
+- **1 Messages:** `Enter` opens. `A` adds a channel (`#name`, or a name then its key), `X` twice leaves or deletes.
+- **2 Contacts:** type to filter, `` ` `` clears. In a contact: `Enter` message, `F` favourite, `R` reset path, `S`
   share (zero-hop advert), `X` twice delete. Contacts with a location show distance and direction.
   - **Room servers** are marked `[R]`: `Enter` asks for the password the first time, then opens the room; `P`
     changes the password. Add the people in it as contacts to see their names instead of key digits.
-- **3 RPT:** `D` asks nearby repeaters to reply (60 s; SNR shown as how you hear them / how they hear you).
+- **3 Repeaters:** `D` asks nearby repeaters to reply (60 s; SNR shown as how you hear them / how they hear you).
   `+` = heard, not yet a contact (`Enter` adds it). `M` opens the map: contacts with a location around you,
   north up; squares are repeaters, rings are others, bright = heard in the last day, off-scale ones sit on the
   edge. `;` `.` pick nearer/farther (name, distance and direction on top), `,` `/` zoom out/in (500 m–200 km),
   `Enter` opens the contact.
-- **4 RAD:** `Enter` flood advert, `Z` zero-hop advert (only direct neighbours hear it).
-- **5 SET:** `;` `.` move, `,` `/` change, `Enter` edit. Radio (region, or frequency, bandwidth, SF, coding rate,
+- **4 Radio:** `Enter` flood advert, `Z` zero-hop advert (only direct neighbours hear it).
+- **5 Settings:** `;` `.` move, `,` `/` change, `Enter` edit. Radio (region, or frequency, bandwidth, SF, coding rate,
   TX power, path hash), auto-add and overwrite-oldest, Bluetooth and **App PIN**, brightness, **Colours**, screen
   off, beep, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, my ID, firmware
   version, factory reset (`Enter` twice).
   - **GPS** `off` / `clock` (sets the clock every 6 h) / `location` (also a fresh position every 10 min, used as
     your node's location). **My location**: `Enter` gets a fresh fix in any mode. **Loc in adverts** shares your
     position with the mesh (off by default; same setting as the phone app).
-- **6 TST** (turn on with **Test tab** in SET): `,` `/` switch pages.
+- **6 TST** (turn on with **Test tab** in Settings): `,` `/` switch pages.
   - **Packets:** the last 32 in and out; `Enter` shows path, sender and the repeater you heard.
   - **Stats:** counters, CRC errors, airtime, noise floor, free memory; `R` resets.
   - **RSSI:** live signal graph (24 s), packets bright.
@@ -136,13 +136,13 @@ far above what your SF can still decode). Files: `meshcore/wd-<date>-<time>.csv`
 computer, `python3 scripts/wardrive_kml.py wd-*.csv` makes a map for Google Earth (dots coloured by SNR, lines to
 repeaters with a known location).
 
-**Phone app:** in the MeshCore app, connect to `MeshCore-<your name>` and enter the **App PIN** from 5 SET (new
+**Phone app:** in the MeshCore app, connect to `MeshCore-<your name>` and enter the **App PIN** from 5 Settings (new
 each boot unless you set one in the app). Incoming messages show on both. Messages you send from the app also
 show on the Cardputer (with `[ok]` when a DM is delivered), but ones you send from the Cardputer don't show in
 the app: the app has no way to be told about them.
 
 Tips: press G0 once after setup so others can add you. A channel message stuck at `[sent]` wasn't heard re-sent
-by any repeater. Change the time zone in SET when daylight saving changes.
+by any repeater. Change the time zone in Settings when daylight saving changes.
 
 ## Antenna and location matter most
 

@@ -378,7 +378,7 @@ static void buildConvs() {
 static void drawInbox() {
   buildConvs();
   listMove(sel, top, nconvs, Key{K_NONE});
-  drawStatus("1 MSG");
+  drawStatus("1 Messages");
   for (int r = 0; r < BODY_ROWS && top + r < nconvs; r++) {
     ConvItem& c = convs[top + r];
     char name[34], right[8];
@@ -778,7 +778,7 @@ static void drawContacts(bool repeaters) {
   if (repeaters) buildRepeaters(); else buildContacts();
   listMove(sel, top, ncitems, Key{K_NONE});
   char title[24];
-  if (repeaters || !filter[0]) strcpy(title, repeaters ? "3 RPT" : "2 CON");
+  if (repeaters || !filter[0]) strcpy(title, repeaters ? "3 Repeaters" : "2 Contacts");
   else snprintf(title, sizeof(title), "CON /%s", filter);
   drawStatus(title);
   for (int r = 0; r < BODY_ROWS && top + r < ncitems; r++) drawContactRow(r, citems[top + r]);
@@ -1001,7 +1001,7 @@ static void drawRadar() {
   drawStatus("MAP");
   if (!buildRadar()) {
     drawRow(1, false, "Where am I? No position:", NULL, C_DIM);
-    drawRow(2, false, "SET > My location, or set", NULL, C_DIM);
+    drawRow(2, false, "Settings > My location, or set", NULL, C_DIM);
     drawRow(3, false, "it from the phone app.", NULL, C_DIM);
     drawHints("` back");
     return;
@@ -1078,7 +1078,7 @@ static void fmtCount(char* dest, uint32_t n) {   // at most 4 chars: 9999, 12k, 
 
 static void drawRadio() {
   char s[COLS + 1];
-  drawStatus("4 RAD");
+  drawStatus("4 Radio");
   if (!radio_ok) {
     canvas.setTextColor(C_ALERT);
     canvas.drawString("NO RADIO", 0, BODY_Y + 8, &fonts::Font4);
@@ -1319,7 +1319,7 @@ static void keyRun(const Key& k) {
   if (client.testRunning() >= 0) { toast("A test is running: ` stops"); return; }
   if (sel == TEST_TRACE) { trace_view = false; go(S_TRACE); return; }
   int chan = 0;
-  if (sel == TEST_ECHO && (chan = findTestChannel()) < 0) { toast("Join #test first (MSG > A)"); return; }
+  if (sel == TEST_ECHO && (chan = findTestChannel()) < 0) { toast("Join #test first: Messages > A"); return; }
   client.startTest(sel, chan);
 }
 
@@ -1367,7 +1367,7 @@ static void drawTrace() {
     }
     if (trace_count == 0) {
       drawRow(1, false, "No repeater with a path.", NULL, C_DIM);
-      drawRow(2, false, "3 RPT > D finds neighbours.", NULL, C_DIM);
+      drawRow(2, false, "Repeaters > D finds neighbours", NULL, C_DIM);
     }
     drawHints("ENT trace        ` back");
     return;
@@ -1605,7 +1605,7 @@ static void fmtClock(char* dest, int sz) {   // local "YYYY-MM-DD HH:MM", the cl
 static void drawSettings() {
   NodePrefs& np = client.node();
   listMove(sel, top, SET_COUNT, Key{K_NONE});
-  drawStatus("5 SET");
+  drawStatus("5 Settings");
   for (int r = 0; r < BODY_ROWS && top + r < SET_COUNT; r++) {
     int i = top + r;
     char v[24] = "";
