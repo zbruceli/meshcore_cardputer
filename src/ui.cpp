@@ -442,7 +442,8 @@ bool uiLoop() {
   switch (client.loginResult()) {
     case LOGIN_OK:        toast("Logged in to the room"); break;
     case LOGIN_READ_ONLY: toast("Logged in (read only)"); break;
-    case LOGIN_FAILED:    toast(client.clockSynced() ? "No reply: password or range?" : "No reply: clock not set yet"); break;
+    case LOGIN_FAILED:    toast("No reply: password or range?"); break;
+    case LOGIN_LATER:     toast("Clock not set: syncing later"); break;
   }
 
   if (msg_added != seen_added) {

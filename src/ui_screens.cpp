@@ -196,7 +196,7 @@ static void keyEditEnter() {
       ContactInfo* c = roomByConv(cur_conv);
       if (!c) break;
       client.loginRoom(*c, input);
-      toast("Logging in...");
+      toast(client.clockSynced() ? "Logging in..." : "Clock not set: syncing later");
       openChat(cur_conv, S_CONTACT);
       return;
     }
@@ -375,6 +375,10 @@ static void buildConvs() {
   });
 }
 
+static void openRoom(const ContactInfo& room) {
+  if (client.refreshRoom(room) && !client.clockSynced()) toast("Clock not set: syncing later");
+}
+
 static void drawInbox() {
   buildConvs();
   listMove(sel, top, nconvs, Key{K_NONE});
@@ -400,7 +404,7 @@ static void keyInbox(const Key& k) {
 
   if (k.code == K_ENTER && nconvs) {
     openChat(convs[sel].conv, S_INBOX);
-    if (ContactInfo* c = roomByConv(cur_conv)) client.refreshRoom(*c);
+    if (ContactInfo* c = roomByConv(cur_conv)) openRoom(*c);
   } else if (k.code == K_CHAR && (k.ch == 'a' || k.ch == 'A')) {
     startEdit(F_CH_NAME, "#", S_INBOX);
   } else if (k.code == K_CHAR && (k.ch == 'm' || k.ch == 'M') && nconvs) {
@@ -923,7 +927,7 @@ static void keyContact(const Key& k) {
   } else if (c->type == ADV_TYPE_ROOM && (k.code == K_ENTER || ch == 'P')) {   // first time, or P: ask the password
     if (ch == 'P' || !roomPass(c->id.pub_key)) { startEdit(F_ROOM, "", S_CONTACT); return; }
     openChat(cur_conv, S_CONTACT);
-    client.refreshRoom(*c);
+    openRoom(*c);
   } else if (ch == 'F') {
     c->flags ^= 1;
     if (client.node().telemetry_mode_base == TELEM_MODE_ALLOW_FLAGS) client.telemetryFavsSync();

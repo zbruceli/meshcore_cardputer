@@ -484,17 +484,19 @@ void ChatClient::loginRoom(const ContactInfo& room, const char* pass) {
   StrHelper::strncpy(login_pass, pass, sizeof(login_pass));
   login_tries = 0;
   login_quiet = false;
+  login_again = false;
   sendLoginAttempt();
 }
 
-void ChatClient::refreshRoom(const ContactInfo& room) {
+bool ChatClient::refreshRoom(const ContactInfo& room) {
   const char* pass = roomPass(room.id.pub_key);
-  if (!pass || roomFresh(room)) return;
+  if (!pass || roomFresh(room)) return false;
   if (login_state == LOGIN_WAIT && (!login_quiet || memcmp(login_key, room.id.pub_key, PUB_KEY_SIZE) == 0)) {
     login_quiet = false;
-    return;
+    return true;
   }
   loginRoom(room, pass);
+  return true;
 }
 
 bool ChatClient::roomFresh(const ContactInfo& room) {
@@ -502,14 +504,30 @@ bool ChatClient::roomFresh(const ContactInfo& room) {
          memcmp(fresh_room, room.id.pub_key, sizeof(fresh_room)) == 0;
 }
 
-// After a start, log in to each saved room once, so the posts we missed arrive without opening it. Not before the
-// clock is really set: the engine starts it at the last time a contact was heard, and a room silently ignores a login
-// that isn't newer than our last one.
+// After a start, log in to each saved room, so the posts we missed arrive without opening it. Not before the clock is
+// really set: the engine starts it at the last time a contact was heard, and a room silently ignores a login that
+// isn't newer than our last one. A login the user started before that is repeated first.
 void ChatClient::syncRooms() {
-  if (sync_next >= ROOM_COUNT || login_state != LOGIN_IDLE || !clockSynced() || (int32_t)(millis() - sync_at) < 0) return;
-  const RoomRec& r = roomAt(sync_next++);
+  if (login_state != LOGIN_IDLE || !clockSynced()) return;
+  if (login_again) {
+    login_again = false;
+    login_tries = 0;
+    sendLoginAttempt();
+    return;
+  }
+  if (!sync_todo || (int32_t)(millis() - sync_at) < 0) return;
+  if (sync_next >= ROOM_COUNT) {   // some didn't answer
+    if (sync_retries >= 2) { sync_todo = 0; return; }
+    sync_retries++;
+    sync_next = 0;
+    sync_at = millis() + ROOM_RETRY_MILLIS;
+    return;
+  }
+  int i = sync_next++;
+  if (!(sync_todo & (1 << i))) return;
+  const RoomRec& r = roomAt(i);
   ContactInfo* room = the_mesh.lookupContactByPubKey(r.key, sizeof(r.key));
-  if (!room || room->type != ADV_TYPE_ROOM || roomFresh(*room)) return;
+  if (!room || room->type != ADV_TYPE_ROOM || roomFresh(*room)) { sync_todo &= ~(1 << i); return; }
   loginRoom(*room, r.pass);
   login_quiet = true;
   sync_at = millis() + ROOM_SYNC_MILLIS;
@@ -522,6 +540,7 @@ void ChatClient::sendLoginAttempt() {
   login_state = rc == MSG_SEND_FAILED ? LOGIN_FAILED : LOGIN_WAIT;
   login_until = millis() + est_timeout + 3000;   // the estimate is for an ACK; this reply is longer and sent later
   login_tries++;
+  login_no_clock = !clockSynced();
   if (Serial) Serial.printf("room login try %d: %s\n", login_tries,
                             rc == MSG_SEND_FAILED ? "failed" : rc == MSG_SEND_SENT_FLOOD ? "flood" : "direct");
 }
@@ -529,7 +548,11 @@ void ChatClient::sendLoginAttempt() {
 void ChatClient::checkLogin() {
   if (login_state != LOGIN_WAIT || (int32_t)(millis() - login_until) < 0) return;
   ContactInfo* room = the_mesh.lookupContactByPubKey(login_key, PUB_KEY_SIZE);
-  if (!room || login_tries >= 2) { login_state = LOGIN_FAILED; return; }
+  if (!room || login_tries >= 2) {
+    login_again = room && login_no_clock;
+    login_state = login_again ? LOGIN_LATER : LOGIN_FAILED;
+    return;
+  }
   if (room->out_path_len != OUT_PATH_UNKNOWN) {   // the direct path may be stale: flood the second try
     the_mesh.resetPathTo(*room);
     saveContacts();
@@ -557,6 +580,7 @@ bool ChatClient::onUnhandledResponse(const ContactInfo& from, uint32_t tag, cons
   memcpy(fresh_room, login_key, sizeof(fresh_room));
   fresh_at = millis();
   roomSave(login_key, login_pass);
+  for (int i = 0; i < ROOM_COUNT; i++) if (memcmp(roomAt(i).key, login_key, sizeof(RoomRec::key)) == 0) sync_todo &= ~(1 << i);
   if (Serial) Serial.printf("room login ok, permissions %d\n", data[3]);
   return true;
 }

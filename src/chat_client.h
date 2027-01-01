@@ -44,9 +44,10 @@ struct PktLog {
 struct RadioStats { uint32_t rx, rx_err, tx, rx_flood, rx_direct, tx_flood, tx_direct, tx_air, rx_air, at; };
 
 // room server login (a wrong password gets no answer at all, so failure is always a timeout)
-enum { LOGIN_IDLE, LOGIN_WAIT, LOGIN_OK, LOGIN_READ_ONLY, LOGIN_FAILED };
+enum { LOGIN_IDLE, LOGIN_WAIT, LOGIN_OK, LOGIN_READ_ONLY, LOGIN_FAILED, LOGIN_LATER };
 #define ROOM_MAX_POST     150       // simple_room_server cuts longer posts
 #define ROOM_FRESH_MILLIS 1800000   // opening a room logs in again if it has been quiet for this long
+#define ROOM_RETRY_MILLIS 300000    // rooms that did not answer are tried again after this long, twice
 #define ROOM_SYNC_MILLIS  10000     // after a start: pause before, and between, the logins to the saved rooms
 
 struct Discovered { uint8_t pub_key[PUB_KEY_SIZE]; int8_t snr_in4, snr_out4; uint32_t at; };   // SNR x4
@@ -117,7 +118,11 @@ class ChatClient : public MeshEventListener {
   int login_tries = 0;
   uint32_t login_until = 0;
   bool login_quiet = false;          // started by syncRooms(): no toast
+  bool login_no_clock = false;       // the last try was sent before the clock was set: the room may ignore it
+  bool login_again = false;          // ... and it did: log in again (login_key, login_pass) once the clock is set
   int sync_next = 0;                 // next saved room to log in to, and when
+  uint16_t sync_todo = 0xFFFF;       // saved rooms (bit = roomAt() index) not logged in to since the start
+  int sync_retries = 0;
   uint32_t sync_at = ROOM_SYNC_MILLIS;
   uint8_t fresh_room[6];             // the room heard from last, and when
   uint32_t fresh_at = 0;
@@ -180,8 +185,8 @@ public:
 
   // room servers: log in once, then their posts arrive like DMs and ours are sent as DMs
   void loginRoom(const ContactInfo& room, const char* pass);   // the password is saved once it works
-  void refreshRoom(const ContactInfo& room);   // logs in again unless we heard from it lately
-  int  loginResult();                          // LOGIN_OK / _READ_ONLY / _FAILED once, else LOGIN_IDLE
+  bool refreshRoom(const ContactInfo& room);   // logs in again unless we heard from it lately; false = no need
+  int  loginResult();                          // LOGIN_OK / _READ_ONLY / _FAILED / _LATER once, else LOGIN_IDLE
 
   int  joinChannel(const char* name, const uint8_t* secret, int secret_len);   // index, or -1 if full
   void leaveChannel(int idx);
