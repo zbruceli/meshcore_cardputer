@@ -6,6 +6,7 @@
 #include <helpers/MultiSerialInterface.h>
 #include <helpers/esp32/SerialBLEInterface.h>
 #include "target.h"
+#include "backup.h"
 #include "chat_client.h"
 #include "ui.h"
 #include "wardrive.h"
@@ -254,7 +255,10 @@ void setup() {
   board.begin();
   // the splash uses the saved colour scheme; only the first boot (formatting, ~22 s) shows it before prefs exist
   bool fs_ok = SPIFFS.begin(false);
-  if (fs_ok) prefsLoad();
+  if (fs_ok) {
+    backupFinishRestore();
+    prefsLoad();
+  }
   themeApply();
   uiSplash();
   if (!fs_ok) {

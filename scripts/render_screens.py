@@ -140,7 +140,7 @@ ps = presets()
 usa = [t for t, _ in ps].index("USA")
 for r, (t, f) in enumerate(ps[usa - 3: usa + 3]):
     s.row(r, t, "%.3f" % f, sel=(r == 3))
-s.hints("Pick your region   ENT ok")
+s.hints("ENT ok   R restore from SD")
 s.save("setup_region")
 
 s = Screen()   # 1 Messages inbox

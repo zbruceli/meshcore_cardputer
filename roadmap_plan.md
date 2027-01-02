@@ -40,6 +40,8 @@ Scope is in `PRD.md`, code and rules in `CLAUDE.md`.
 - **Next release:** full menu names in the status bar (#19). Room servers (#17): a login tried before the clock is
   set is repeated once it is (also with a password just typed), and rooms that did not answer after a start are tried
   twice more, 5 min apart. Both checked on the device with forced failures (W12 room).
+  SD backup and restore (#18), tested on the device: wrecked files come back byte-identical, also after a reset in the
+  middle of a restore; a backup with one flipped bit is refused and nothing is touched. Not tried yet: `R` in setup.
 
 Checks: ✅ DMs both ways with `[ok]` (T-Deck Plus) · ✅ app on the same device sends/receives on channels ·
 ✅ settings and data survive reboots · ✅ ~73 KB heap free with Bluetooth on (200 contacts / 40 channels) · ✅ TX power matches a T-Deck

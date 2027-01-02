@@ -58,7 +58,7 @@ results in [Issues](https://github.com/zbruceli/meshcore_cardputer/issues).
 [Cardputer-Adv](https://docs.m5stack.com/en/core/Cardputer-Adv) +
 [Cap LoRa-1262](https://docs.m5stack.com/en/cap/Cap_LoRa-1262) (868–923 MHz only, so no 433 MHz presets; its GPS
 is used too). Not for the original Cardputer. Attach the antenna before you finish setup; without the Cap the
-device boots but shows `RADIO FAIL: check LoRa Cap`. An SD card (FAT32) is needed only for the wardrive logger.
+device boots but shows `RADIO FAIL: check LoRa Cap`. An SD card (FAT32) is needed only for backups and the wardrive logger.
 
 ## Install
 
@@ -112,10 +112,13 @@ Destructive actions (delete, leave, factory reset) need their key pressed twice.
 - **5 Settings:** `;` `.` move, `,` `/` change, `Enter` edit. Radio (region, or frequency, bandwidth, SF, coding rate,
   TX power, path hash), auto-add and overwrite-oldest, Bluetooth and **App PIN**, brightness, **Colours**, screen
   off, beep, quick replies, test tab, time zone, clock, GPS, my location, location in adverts, my ID, firmware
-  version, factory reset (`Enter` twice).
+  version, SD backup, factory reset (`Enter` twice).
   - **GPS** `off` / `clock` (sets the clock every 6 h) / `location` (also a fresh position every 10 min, used as
     your node's location). **My location**: `Enter` gets a fresh fix in any mode. **Loc in adverts** shares your
     position with the mesh (off by default; same setting as the phone app).
+  - **SD backup** saves your identity, settings, contacts and channels to the SD card (FAT32), messages too if you turn
+    that on. **Restore** (`Enter` twice) replaces what's on the device; on a fresh device press `R` at the first setup
+    screen. The file isn't encrypted and holds your private key and room passwords, so keep the card safe.
 - **6 TST** (turn on with **Test tab** in Settings): `,` `/` switch pages.
   - **Packets:** the last 32 in and out; `Enter` shows path, sender and the repeater you heard.
   - **Stats:** counters, CRC errors, airtime, noise floor, free memory; `R` resets.

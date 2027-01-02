@@ -47,6 +47,7 @@ src/chat_client.*    ChatClient : MeshEventListener — message log, DM retries,
 src/store.*          UI prefs, message log + lazy saves; reads pre-v0.3 contact/channel files to migrate
 src/ui.*             primitives (status/hint bars, rows, lists, input, toast), key reading, display power
 src/ui_screens.cpp   per-screen draw()/key() + dispatch
+src/backup.*         SD backup / restore: one file with a SHA-256, staged in flash and swapped in at the next boot
 src/wardrive.*       wardrive logger (test tab LOG page): repeaters heard + GPS -> CSV on the SD card
 ```
 
@@ -65,7 +66,7 @@ src/wardrive.*       wardrive logger (test tab LOG page): repeaters heard + GPS 
 - No battery-backed clock. At every start (also after G0 power off) the engine sets the clock to the last time a
   contact was heard, so only trust it once `clockSynced()` (GPS, mesh, app); rooms ignore logins that aren't newer.
 - SD card shares the LoRa SPI bus (CS 12, kept high). Mounted (`SD`, FAT32 only, exFAT is off in the framework)
-  only while the wardrive logger runs: ~11 KB heap. Don't drive G46 (not a Cap power enable, per newer ports).
+  only while the wardrive logger runs or a backup is read or written: ~11 KB heap. Don't drive G46 (not a Cap power enable, per newer ports).
 - GPS awake = LoRa noise floor +4 dB across 902–928 MHz (the receiver itself, not its UART), plus a 6.5 MHz comb
   (903.5/910.0/916.5/923.0 MHz) outside every preset channel. Keep GPS sessions short; the wardrive logger hears
   ~4 dB less (measured 2026-11-25, receive-only sweeps; SD card, display and Bluetooth add nothing).
@@ -124,6 +125,8 @@ channels and messages; only an explicit erase or factory reset may lose them.
   reuse one. Never bump `PREFS_VERSION`: `prefsLoad()` resets everything on a mismatch.
 - `/quick` is 8 × 48 raw chars: frozen too (absent = defaults). `/rooms` is 16 × `RoomRec` (22 bytes): frozen.
   `/muted` is 64 × 7-byte conversation ids: frozen.
+- The SD backup (`backup.h`) is frozen too: old backups must restore. A new flash file also goes into `FILES` there
+  (append only: the index is used in the restore marker).
 - `/msgs` is raw `Msg` records with no header: `Msg`'s layout is frozen. A new layout goes to a new file
   (`/msgs2`) read from `/msgs` once, as the pre-v0.3 migration does.
 - Migrations: run once at boot, idempotent, write the new file before relying on it, keep the old file, never write

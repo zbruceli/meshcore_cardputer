@@ -4,6 +4,7 @@
 #include "chat_client.h"
 #include "presets.h"
 #include "wardrive.h"
+#include "backup.h"
 
 static const Screen TABS[] = { S_INBOX, S_CONTACTS, S_REPEATERS, S_RADIO, S_SETTINGS, S_TEST };   // 6 only if on
 
@@ -251,6 +252,9 @@ static void applyPreset(int i) {
   np.path_hash_mode = p.path_hash_size - 1;
 }
 
+enum { BK_SAVE, BK_MSGS, BK_RESTORE, BK_ROWS, BK_INFO };   // rows of the SD backup screen; also its jobs
+static void openBackup();
+
 static void drawRegion() {
   drawStatus(from_settings ? "SET Region" : "SETUP 1/4");
   for (int r = 0; r < BODY_ROWS && top + r < NUM_PRESETS; r++) {
@@ -258,7 +262,7 @@ static void drawRegion() {
     snprintf(f, sizeof(f), "%.3f", PRESETS[top + r].freq);
     drawRow(r, top + r == sel, PRESETS[top + r].title, f);
   }
-  drawHints(from_settings ? "Pick region ENT ok  ` back" : "Pick your region   ENT ok");
+  drawHints(from_settings ? "Pick region ENT ok  ` back" : "ENT ok   R restore from SD");
 }
 
 static void keyRegion(const Key& k) {
@@ -278,6 +282,9 @@ static void keyRegion(const Key& k) {
   } else if (k.code == K_BACK && from_settings) {
     go(S_SETTINGS);
     sel = 1;
+  } else if (k.code == K_CHAR && (k.ch == 'r' || k.ch == 'R') && !prefs.onboarded) {
+    openBackup();
+    sel = BK_RESTORE;
   }
 }
 
@@ -1527,7 +1534,100 @@ static void keyPacket(const Key& k) {
   if (k.code == K_BACK) screen = S_TEST;
 }
 
+// settings rows (the quick-reply list and the SD backup return to theirs)
+enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_SCOPE, SET_AUTOADD, SET_OVERWRITE,
+       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_TELEM, SET_ID, SET_VERSION, SET_BACKUP,
+       SET_RESET, SET_COUNT };
+
+static void fmtClock(char* dest, int sz, uint32_t ts) {   // local "YYYY-MM-DD HH:MM", the clock editor's format
+  time_t t = ts + prefs.tz_hours * 3600;
+  struct tm tm;
+  gmtime_r(&t, &tm);
+  strftime(dest, sz, "%Y-%m-%d %H:%M", &tm);
+}
+
+// ================================================================ SD backup (from SET, or restore during setup)
+
+static int bk_job = -1;            // BK_SAVE, BK_RESTORE, BK_INFO: takes a second or so, run once "Please wait" is drawn
+static bool bk_drawn;
+static bool bk_msgs;               // also save the message history
+static const char* bk_err;         // why there is nothing to restore, NULL = bk_hdr is what's on the card
+static BackupHdr bk_hdr;
+
+static void startJob(int job) {
+  bk_job = job;
+  bk_drawn = false;
+  armed = false;
+}
+
+static void openBackup() {
+  go(S_BACKUP);
+  bk_msgs = false;
+  startJob(BK_INFO);
+}
+
+static bool tickBackup() {
+  if (bk_job < 0 || !bk_drawn) return false;
+  int job = bk_job;
+  bk_job = -1;
+  const char* err = NULL;
+  if (job == BK_SAVE) err = backupSave(bk_msgs);
+  if (job == BK_RESTORE) err = backupRestore();   // restarts unless it fails
+  if (job != BK_INFO) toast(err ? err : "Saved to the SD card");
+  bk_err = backupInfo(bk_hdr);
+  return true;
+}
+
+static void drawBackup() {
+  drawStatus(prefs.onboarded ? "SD backup" : "SETUP");
+  drawRow(0, sel == BK_SAVE, armed && sel == BK_SAVE ? "ENT again: other ID on card" : "Back up now", NULL,
+          armed && sel == BK_SAVE ? C_ALERT : C_FG);
+  drawRow(1, sel == BK_MSGS, "Include messages", bk_msgs ? "< on >" : "< off >");
+  drawRow(2, sel == BK_RESTORE, armed && sel == BK_RESTORE ? "ENT again: REPLACE this device" : "Restore", NULL,
+          armed && sel == BK_RESTORE ? C_ALERT : C_FG);
+  if (bk_job >= 0) {
+    drawRow(4, false, "Please wait...", NULL, C_DIM);
+    bk_drawn = true;
+  } else if (bk_err) {
+    drawRow(4, false, bk_err, NULL, C_DIM);
+  } else {
+    char s[48], when[20] = "";
+    snprintf(s, sizeof(s), "Card: %s", bk_hdr.name);
+    drawRow(4, false, s, NULL, C_DIM);
+    if (bk_hdr.time) fmtClock(when, sizeof(when), bk_hdr.time);
+    snprintf(s, sizeof(s), "%02x%02x%02x%02x %s%s", bk_hdr.id[0], bk_hdr.id[1], bk_hdr.id[2], bk_hdr.id[3], when,
+             bk_hdr.has_msgs ? "+msg" : "");
+    drawRow(5, false, s, NULL, C_DIM);
+  }
+  drawHints("ENT ok   , / change   ` back");
+}
+
+static void keyBackup(const Key& k) {
+  if (bk_job >= 0) return;
+  listMove(sel, top, BK_ROWS, k);
+  if (k.code != K_ENTER) armed = false;
+  if (k.code == K_BACK) {
+    go(prefs.onboarded ? S_SETTINGS : S_REGION);
+    if (prefs.onboarded) {
+      sel = SET_BACKUP;
+      listMove(sel, top, SET_COUNT, Key{K_NONE});
+    }
+  } else if (sel == BK_MSGS && (k.code == K_ENTER || k.code == K_LEFT || k.code == K_RIGHT)) {
+    bk_msgs = !bk_msgs;
+  } else if (k.code == K_ENTER && sel == BK_SAVE) {
+    if (!prefs.onboarded) { toast("Nothing to back up yet"); return; }
+    bool other = !bk_err && memcmp(bk_hdr.id, client.selfPubKey(), sizeof(bk_hdr.id)) != 0;
+    if (other && !armed) { armed = true; return; }
+    startJob(BK_SAVE);
+  } else if (k.code == K_ENTER && sel == BK_RESTORE) {
+    if (bk_err) { toast(bk_err); return; }
+    if (!armed) { armed = true; return; }
+    startJob(BK_RESTORE);
+  }
+}
+
 bool screenTick() {
+  if (screen == S_BACKUP) return tickBackup();
   if (screen == S_CHAT && loc_wait) {   // "my location": add it once the fix arrives
     if (gps_pos.at != loc_prev) { loc_wait = false; addLocation(); return true; }
     if (!gps_req) { loc_wait = false; toast("No GPS fix: try outdoors"); return true; }
@@ -1551,10 +1651,6 @@ bool screenTick() {
   if (rssi_count < SCR_W) rssi_count++;
   return true;
 }
-
-// settings rows (the quick-reply list returns to its row)
-enum { SET_NAME, SET_REGION, SET_FREQ, SET_BW, SET_SF, SET_CR, SET_TX, SET_HASH, SET_SCOPE, SET_AUTOADD, SET_OVERWRITE,
-       SET_BT, SET_PIN, SET_BRIGHT, SET_THEME, SET_SCREEN, SET_BEEP, SET_QUICK, SET_TEST, SET_TZ, SET_CLOCK, SET_GPS, SET_MYLOC, SET_ADVLOC, SET_TELEM, SET_ID, SET_VERSION, SET_RESET, SET_COUNT };
 
 // ================================================================ quick replies (from SET)
 
@@ -1599,13 +1695,6 @@ static const float BWS[] = { 7.8, 10.4, 15.6, 20.8, 31.25, 41.7, 62.5, 125, 250,
 #define NUM_BWS (int)(sizeof(BWS) / sizeof(BWS[0]))
 static const char* ADD_LABELS[NUM_ADD_MODES] = { "chat+rpt", "all", "chat", "off" };   // ADD_* order
 
-static void fmtClock(char* dest, int sz) {   // local "YYYY-MM-DD HH:MM", the clock editor's format
-  time_t t = client.now() + prefs.tz_hours * 3600;
-  struct tm tm;
-  gmtime_r(&t, &tm);
-  strftime(dest, sz, "%Y-%m-%d %H:%M", &tm);
-}
-
 static void drawSettings() {
   NodePrefs& np = client.node();
   listMove(sel, top, SET_COUNT, Key{K_NONE});
@@ -1648,7 +1737,7 @@ static void drawSettings() {
       case SET_CLOCK: {
         static const char* SRC[] = { "Clock", "Clock (mesh)", "Clock (set)", "Clock (gps)", "Clock (app)" };
         label = SRC[client.clockSource()];
-        if (client.clockSynced()) fmtClock(v, sizeof(v)); else strcpy(v, "not set");
+        if (client.clockSynced()) fmtClock(v, sizeof(v), client.now()); else strcpy(v, "not set");
         break;
       }
       case SET_GPS: {
@@ -1677,6 +1766,7 @@ static void drawSettings() {
       }
       case SET_ID:      label = "My ID"; mesh::Utils::toHex(v, client.selfPubKey(), 4); break;
       case SET_VERSION: label = "Firmware"; snprintf(v, sizeof(v), "v%s", FW_VERSION); break;
+      case SET_BACKUP:  label = "SD backup"; break;
       case SET_RESET:   label = armed ? "ENT again to WIPE ALL" : "Factory reset"; break;
     }
     drawRow(r, i == sel, label, v, i == SET_RESET && armed ? C_ALERT : C_FG);
@@ -1700,7 +1790,7 @@ static void keySettings(const Key& k) {
         return;
       case SET_SCOPE: startEdit(F_SCOPE, np.default_scope_name, S_SETTINGS); return;
       case SET_CLOCK:
-        if (client.clockSynced()) fmtClock(s, sizeof(s)); else strcpy(s, "2026-");
+        if (client.clockSynced()) fmtClock(s, sizeof(s), client.now()); else strcpy(s, "2026-");
         startEdit(F_CLOCK, s, S_SETTINGS);
         return;
       case SET_REGION:
@@ -1711,6 +1801,9 @@ static void keySettings(const Key& k) {
         return;
       case SET_QUICK:
         go(S_QUICK);
+        return;
+      case SET_BACKUP:
+        openBackup();
         return;
       case SET_MYLOC:
         gpsRequest();
@@ -1783,6 +1876,7 @@ void screenDraw() {
     case S_QUICK:     drawQuick(); break;
     case S_TRACE:     drawTrace(); break;
     case S_RADAR:     drawRadar(); break;
+    case S_BACKUP:    drawBackup(); break;
   }
 }
 
@@ -1825,6 +1919,7 @@ void screenKey(const Key& k) {
     case S_QUICK:     keyQuick(k); break;
     case S_TRACE:     keyTrace(k); break;
     case S_RADAR:     keyRadar(k); break;
+    case S_BACKUP:    keyBackup(k); break;
   }
   if (screen != S_REGION) from_settings = false;
 }

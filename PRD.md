@@ -43,7 +43,9 @@ repeaters hear them · two friends DMing with delivery confirmation · phone-app
   CSV on the SD card (FAT32; checked before starting); optional zero-hop discovery ping, ≥ 60 s and 100 m apart.
 - **Settings:** region or manual radio parameters, TX power, path hash size, auto-add, Bluetooth on/off and app
   PIN, brightness, colour scheme, screen timeout, beep, quick replies, test tab, GPS mode, my location, location
-  in adverts, time zone, clock, factory reset.
+  in adverts, time zone, clock, SD backup, factory reset.
+- **SD backup:** one checked file (`/bruce-meshcore/backup.bin`, the previous one kept): identity, settings, contacts,
+  channels, optionally messages; not encrypted. Restore from Settings or the first setup screen.
 - **GPS:** off / clock / location. Runs only in short sessions (GGA + RMC), standby otherwise: clock = two agreeing
   fixes, every 6 h; location = 3 agreeing fixes with HDOP ≤ 2 (or the best after 20 s), every 10 min, used as the
   node's location (adverts only if shared; saved after a ~50 m move). "My location" from a chat or Settings gets a fresh
